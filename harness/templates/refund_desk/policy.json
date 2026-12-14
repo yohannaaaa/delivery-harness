@@ -1,0 +1,16 @@
+{
+  "policy_version": 1,
+  "full_refund_days": 30,
+  "late_return_days": 60,
+  "defect_days": 365,
+  "label_fee": 8,
+  "incomplete_deduction": 0.15,
+  "approval_limit": 250,
+  "approval_channel": "#refund-approvals",
+  "max_returns_90_days": 3,
+  "late_credit_bonus": 0,
+  "seasonal_windows": [],
+  "approval_limit_changes": [],
+  "late_credit_bonus_changes": [],
+  "signature": "Halden Trail Support"
+}
