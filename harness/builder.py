@@ -11,7 +11,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import store
+from . import github, store
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
@@ -40,13 +40,32 @@ def build(product_id: str, version: str, mold: dict, order: dict):
     (repo / "mold.json").write_text(json.dumps({k: v for k, v in mold.items() if not k.startswith("_")}, indent=2))
     if mold.get("policy"):
         (repo / "app" / "policy.json").write_text(json.dumps(mold["policy"], indent=2))
-    issue = f"#{order['order_id']}"
+    repo_url, issue = str(repo), f"order {order['order_id']}"
+    gh_note = "github off"
+    use_github = github.enabled() and not order.get("_synthetic")
+    if use_github:
+        try:
+            repo_url = github.ensure_repo(product_id, f"{order.get('client_name') or product_id}: built by delivery-harness")
+            n = github.create_issue(product_id, f"{version}: {order.get('kind', 'new_product')} order {order['order_id']}",
+                                    f"Run: {order.get('run_id')}\nOrder: {order['order_id']}\n\nRequest:\n\n"
+                                    f"{order.get('request_text', '')}\n\nMold version: {mold.get('version')}")
+            issue = f"#{n}"
+            gh_note = f"issue {issue}"
+        except Exception as e:
+            store.log("github_failed", step="repo/issue", error=str(e)[:300])
+            gh_note = f"github failed: {e}"[:200]
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "--allow-empty", "-m",
-         f"{version}: {order.get('kind', 'new_product')} for {order.get('client_name') or product_id}\n\n"
+         f"{version}: {order.get('kind', 'new_product')} for {order.get('client_name') or product_id} ({issue})\n\n"
          f"Issue: {issue}\nRun: {order.get('run_id')}\nOrder: {order['order_id']}\nTemplate: {template}")
     commit = _git(repo, "rev-parse", "HEAD")
+    if use_github and repo_url.startswith("https://"):
+        try:
+            github.push(repo, product_id)
+        except Exception as e:
+            store.log("github_failed", step="push", error=str(e)[:300])
+            gh_note += f"; push failed: {e}"[:200]
     vdir = store.path("products", product_id, "versions", version, ".keep").parent
     shutil.copytree(repo / "app", vdir, dirs_exist_ok=True)
-    return vdir, commit, {"harness": "template", "model": "none", "note": f"template {template}",
-                          "repo_url": str(repo), "release_notes": f"{version} from mold v{mold.get('version')}"}
+    return vdir, commit, {"harness": "template", "model": "none", "note": f"template {template}; {gh_note}",
+                          "repo_url": repo_url, "release_notes": f"{version} from mold v{mold.get('version')} ({issue})"}

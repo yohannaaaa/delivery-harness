@@ -6,7 +6,7 @@
   "label_fee": 8,
   "incomplete_deduction": 0.15,
   "approval_limit": 250,
-  "approval_channel": "#refund-approvals",
+  "approval_channel": "refund-approvals",
   "max_returns_90_days": 3,
   "late_credit_bonus": 0,
   "seasonal_windows": [],

@@ -93,7 +93,58 @@ class World:
     # ---- tools ---------------------------------------------------------------
     def list_tools(self) -> list:
         self.initialize()
-        return self._rpc("tools/list", {}).get("tools", [])
+        tools, cursor = [], None
+        while True:
+            res = self._rpc("tools/list", {"cursor": cursor} if cursor else {})
+            tools += res.get("tools", [])
+            cursor = res.get("nextCursor")
+            if not cursor:
+                return tools
+
+    def schemas(self) -> dict:
+        """Input schema per tool, read once from tools/list. Argument names are
+        mapped to these, so the app never depends on a guessed field name."""
+        if getattr(self, "_schemas", None) is None:
+            try:
+                self._schemas = {t["name"]: t.get("inputSchema") or {} for t in self.list_tools()}
+            except WorldError:
+                self._schemas = {}
+        return self._schemas
+
+    def resolve(self, name: str) -> str:
+        sch = self.schemas()
+        if not sch or name in sch:
+            return name
+        for group in TOOL_ALIASES:
+            if name in group:
+                for alt in group:
+                    if alt in sch:
+                        return alt
+        return name
+
+    def adapt(self, name: str, args: dict) -> dict:
+        sch = self.schemas().get(name)
+        if not sch or not sch.get("properties"):
+            return args
+        props = sch["properties"]
+        out = {}
+        for k, v in args.items():
+            if v is None:
+                continue
+            if k in props:
+                out[k] = v
+                continue
+            for group in ALIASES:
+                if k in group:
+                    hit = next((a for a in group if a in props and a not in out), None)
+                    if hit:
+                        out[hit] = v
+                    break
+        missing = [r for r in sch.get("required", []) if r not in out]
+        if missing:
+            from . import store
+            store.log("world_args_missing", tool=name, missing=missing, given=sorted(args))
+        return out
 
     def call(self, name: str, args: dict | None = None, retries: int = 4) -> dict:
         """Call a world tool. Retries 429/5xx and tool results flagged as
@@ -102,8 +153,29 @@ class World:
         delay = 1.0
         for attempt in range(retries + 1):
             try:
-                res = self._rpc("tools/call", {"name": name, "arguments": args or {}})
+                real = self.resolve(name)
+                res = self._rpc("tools/call", {"name": real, "arguments": self.adapt(real, args or {})})
                 out = parse_tool_result(res)
+                # Sim Hours wraps service answers: {ok, data: {status, replayed, response, tool}, error, grade}
+                if isinstance(out, dict) and "ok" in out and ("data" in out or "error" in out):
+                    if out.get("ok") is False or (out.get("error") and not out.get("data")):
+                        err = out.get("error")
+                        retry = _looks_retryable(err)
+                        if retry and attempt < retries:
+                            time.sleep(delay); delay *= 2
+                            continue
+                        raise WorldError(f"{name}: {json.dumps(err)[:400]}", retryable=retry)
+                    data = out.get("data")
+                    st = data.get("status") if isinstance(data, dict) else None
+                    if isinstance(st, int) and st >= 400:
+                        # the service answered with an HTTP error inside an ok envelope (e.g. help desk 503)
+                        retry = st in (429, 500, 502, 503, 504)
+                        if retry and attempt < retries:
+                            time.sleep(delay); delay *= 2
+                            continue
+                        raise WorldError(f"{name}: status {st}: {json.dumps(data.get('response'))[:300]}", status=st,
+                                         retryable=retry)
+                    out = data.get("response", data) if isinstance(data, dict) else data
                 if res.get("isError") and _looks_retryable(out) and attempt < retries:
                     time.sleep(delay); delay *= 2
                     continue
@@ -116,6 +188,35 @@ class World:
                     continue
                 raise
         raise WorldError(f"{name}: retries exhausted", retryable=True)
+
+
+# The same operation can carry different names in the brief, the contract guide
+# and the world (e.g. Halden Trail 2.0.0 names payments_refund_line). The world's
+# own tools/list decides: the first name it actually has is used.
+TOOL_ALIASES = [
+    ("payments_refund_line", "payments_refund"),
+    ("payments_credit_line", "payments_credit", "payments_issue_credit"),
+    ("helpdesk_set_ticket_status", "helpdesk_set_status"),
+    ("payments_find_orders", "orders_search"),
+    ("payments_get_order", "orders_get"),
+]
+
+ALIASES = [
+    ("ticket_id", "ticket", "id"),
+    ("order_id", "order", "order_number", "order_no"),
+    ("line_id", "line", "order_line_id", "item_id", "sku", "line_index"),
+    ("amount", "amount_cents", "cents", "amount_minor"),
+    ("customer", "customer_id", "email", "customer_email", "query"),
+    ("days", "window_days", "within_days", "last_days"),
+    ("channel", "channel_name", "channel_id"),
+    ("body", "text", "message", "reply", "content", "note"),
+    ("status", "state", "new_status"),
+    ("idempotency_key", "idem_key", "idempotencyKey"),
+    ("persona_id", "person_id", "persona"),
+    ("subject", "summary", "title", "reason", "memo"),
+    ("approval_id", "approval"),
+    ("free", "prepaid", "waive_fee"),
+]
 
 
 def parse_tool_result(res: dict):

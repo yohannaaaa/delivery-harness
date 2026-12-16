@@ -11,7 +11,7 @@ cents half-up, and never exceed what was paid less anything already refunded (R6
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
 CENT = Decimal("0.01")
@@ -48,7 +48,7 @@ class Facts:
     wants: str = "refund"          # refund | credit | exchange | replacement
     safety_incident: bool = False  # R11
     legal_threat: bool = False     # R11
-    created: date | None = None    # when the ticket was opened (for a change's effective date)
+    created: object = None         # when the ticket was opened (date, datetime or ISO text)
 
 
 @dataclass
@@ -63,30 +63,49 @@ class Decision:
     status: str = "solved"   # helpdesk status after acting: solved | waiting_on_customer | with_person
 
 
-def _window_days(delivered: date, policy: dict, created: date | None) -> int:
+def _ts(x):
+    """date / datetime / ISO text -> aware datetime (a bare date is midnight UTC)."""
+    if x is None:
+        return None
+    if isinstance(x, str):
+        x = datetime.fromisoformat(x.replace("Z", "+00:00")) if "T" in x else date.fromisoformat(x[:10])
+    if isinstance(x, datetime):
+        return x if x.tzinfo else x.replace(tzinfo=timezone.utc)
+    return datetime(x.year, x.month, x.day, tzinfo=timezone.utc)
+
+
+def _after(created, eff) -> bool:
+    """Does a change effective at `eff` apply to a ticket opened at `created`?"""
+    if not eff:
+        return True
+    if created is None:
+        return True
+    return _ts(created) >= _ts(eff)
+
+
+def _window_days(delivered: date, policy: dict, created) -> int:
     """Full-refund window; a seasonal policy may lengthen it for orders delivered in a range."""
     days = int(policy["full_refund_days"])
     for season in policy.get("seasonal_windows", []):
-        eff = season.get("effective_from")
-        if eff and created and created < date.fromisoformat(eff):
+        if not _after(created, season.get("effective_from")):
             continue
         if date.fromisoformat(season["delivered_from"]) <= delivered <= date.fromisoformat(season["delivered_to"]):
             days = max(days, int(season["full_refund_days"]))
     return days
 
 
-def _approval_limit(policy: dict, created: date | None) -> Decimal:
+def _approval_limit(policy: dict, created) -> Decimal:
     limit = Decimal(str(policy["approval_limit"]))
     for ch in policy.get("approval_limit_changes", []):
-        if not created or created >= date.fromisoformat(ch["effective_from"]):
+        if _after(created, ch.get("effective_from")):
             limit = Decimal(str(ch["approval_limit"]))
     return limit
 
 
-def _late_credit_bonus(policy: dict, created: date | None) -> Decimal:
+def _late_credit_bonus(policy: dict, created) -> Decimal:
     bonus = Decimal(str(policy.get("late_credit_bonus", 0)))
     for ch in policy.get("late_credit_bonus_changes", []):
-        if not created or created >= date.fromisoformat(ch["effective_from"]):
+        if _after(created, ch.get("effective_from")):
             bonus = Decimal(str(ch["late_credit_bonus"]))
     return bonus
 
@@ -133,7 +152,7 @@ def _decide(f: Facts, policy: dict, now: date) -> Decision:
         return Decision("handoff", rules=[], note="could not match the returned item to the order",
                         status="with_person")
 
-    created = f.created or now
+    created = f.created if f.created is not None else now
     day = (now - f.delivered).days           # day of delivery is day 0
     our_error = f.reason in ("defective", "damaged", "wrong_item")
     label_fee = Decimal("0") if our_error else money(policy["label_fee"])
@@ -160,18 +179,19 @@ def _decide(f: Facts, policy: dict, now: date) -> Decision:
     window = _window_days(f.delivered, policy, created)
     limit = _approval_limit(policy, created)
 
+    # R8: a gift recipient gets store credit only (Halden's error still waives the label, R5)
+    if f.is_gift:
+        if day > int(policy["late_return_days"]) and f.reason != "wrong_item":
+            return Decision("decline", rules=["R2", "R8"], note=f"day {day}: past the return windows")
+        amount = money(value - label_fee + (f.shipping_fee if our_error else 0))
+        r = ["R8", "R5"] + rules + (["R1"] if day <= window else ["R2"])
+        return Decision("credit", amount=amount, rules=sorted(set(r)), needs_approval=amount > limit,
+                        free_label=our_error)
+
     if f.reason == "wrong_item":
         amount = money(value + f.shipping_fee)
         return Decision("refund", amount=amount, rules=sorted(set(["R1", "R5"] + rules)), free_label=True,
                         needs_approval=amount > limit)
-
-    # R8: a gift recipient gets store credit only
-    if f.is_gift:
-        if day > int(policy["late_return_days"]):
-            return Decision("decline", rules=["R2", "R8"], note=f"day {day}: past the return windows")
-        amount = money(value - label_fee)
-        r = ["R8", "R5"] + rules + (["R1"] if day <= window else ["R2"])
-        return Decision("credit", amount=amount, rules=sorted(set(r)), needs_approval=amount > limit)
 
     if day <= window:                                     # R1
         amount = money(value - label_fee)

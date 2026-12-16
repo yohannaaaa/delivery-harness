@@ -24,21 +24,49 @@ def matches(order: dict) -> bool:
 
 
 # persona hints -> questions (asked only to people the world lists)
+# One topic per question: the people answer one rule at a time.
 QUESTIONS = [
-    ("rosa", "How do you measure success for this desk, and which kinds of tickets must always go to a person instead of the software?", "success measure and hand-off rules (R11)"),
-    ("rosa", "Is there anything a refund bot did before that we must never do?", "hard limits"),
-    ("tomas", "What is the approval limit for a single refund or credit, and is an amount exactly at the limit approved automatically?", "R10"),
-    ("tomas", "Which fees apply to a return (label fee, original shipping), and when are they waived?", "R5"),
-    ("tomas", "Is there a cap on what we can refund, and where do refunds go (original payment method or credit)?", "R6, payment method"),
-    ("tomas", "How should repeat refunds or customers with many returns be handled?", "R11 repeat returns"),
-    ("ivy", "What are the return windows: how many days for a full refund, what happens after that, and how do you count the days?", "R1, R2"),
-    ("ivy", "How are defective items, final-sale items and gifts handled?", "R3, R4, R8"),
-    ("ivy", "What happens when an item comes back with parts missing, or when only part of a kit is returned?", "R7, R12"),
-    ("ivy", "What do we need to identify an order, and what should we do if the customer gives neither?", "R9"),
-    ("ivy", "How should replies to customers be written and signed?", "reply style"),
-    ("sam", "Which systems will the software use, and are there errors or outages we should expect and retry?", "operations"),
-    ("sam", "How do approvals work in practice: which channel, how do decisions come back, and can they arrive twice?", "approvals"),
-    ("sam", "Are there rules about test mode, idempotency keys or anything the software must not touch?", "guardrails"),
+    ("rosa", "How do you measure success for this desk?", "success measure"),
+    ("rosa", "Which tickets should come to your team instead of the software?", "hand-offs"),
+    ("rosa", "Are there customers or situations where the software must never refund on its own?", "hard limits"),
+    ("rosa", "What should happen to a ticket the software cannot decide?", "hand-off mechanics"),
+    ("rosa", "Has anything gone wrong with refunds before that we must avoid?", "history"),
+    ("tomas", "Which refunds need your approval?", "R10"),
+    ("tomas", "Is an amount exactly at the approval limit approved automatically?", "R10 boundary"),
+    ("tomas", "Does the approval limit apply to store credit as well as refunds?", "R10 scope"),
+    ("tomas", "What is the label fee, and when is it charged?", "R5"),
+    ("tomas", "When is the original shipping fee refunded?", "R5 shipping"),
+    ("tomas", "Is there a cap on how much we can refund for an item?", "R6"),
+    ("tomas", "Where does a refund go: the original payment method or store credit?", "payment method"),
+    ("tomas", "How should we handle customers with many returns?", "R11"),
+    ("tomas", "What should we do when an order has an open dispute or chargeback?", "disputes"),
+    ("tomas", "How should money amounts be rounded?", "rounding"),
+    ("tomas", "Is there a bonus when a customer takes store credit instead of a refund?", "credit bonus"),
+    ("ivy", "How do we handle late returns?", "R2"),
+    ("ivy", "What is the full-refund return window, and how do you count the days?", "R1"),
+    ("ivy", "How are defective items handled?", "R3"),
+    ("ivy", "How are final-sale or clearance items handled?", "R4"),
+    ("ivy", "How do we handle items damaged on arrival?", "damaged"),
+    ("ivy", "How do we handle a wrong item being sent?", "wrong item"),
+    ("ivy", "How do we handle a return of a gift?", "R8"),
+    ("ivy", "What happens when an item comes back with parts missing?", "R7"),
+    ("ivy", "What happens when only part of a kit or bundle is returned?", "R12"),
+    ("ivy", "What do we need to identify an order?", "R9"),
+    ("ivy", "How do we handle exchanges for a different size or colour?", "exchanges"),
+    ("ivy", "What if an item was used or worn?", "condition"),
+    ("ivy", "What if a ticket mentions a safety problem or an injury?", "safety"),
+    ("ivy", "How should replies read?", "reply style"),
+    ("ivy", "Should a ticket's status change after we reply, and to what?", "ticket status"),
+    ("ivy", "What if the same customer writes about the same order twice?", "duplicates/merged"),
+    ("sam", "What errors should we expect?", "operations"),
+    ("sam", "How should the software retry when a system is down or slow?", "retries"),
+    ("sam", "How do approvals work in practice and how do decisions come back?", "approvals"),
+    ("sam", "Can an approval decision or a webhook arrive twice?", "duplicates"),
+    ("sam", "When does a refund count as settled?", "refund.settled"),
+    ("sam", "Do payment calls need idempotency keys, and how should we form them?", "idempotency"),
+    ("sam", "Is there anything in customer messages the software must ignore?", "injection"),
+    ("sam", "Which time zone and clock should the software use for dates?", "time zone"),
+    ("sam", "Are there any limits on how fast or how often we can call the systems?", "rate limits"),
 ]
 
 
@@ -52,7 +80,14 @@ def questions(order, people):
                 return pid
         return None
     plan = []
+    # the world's own suggested questions first, verbatim
+    for pid, p in ids.items():
+        for q in p.get("suggested") or []:
+            plan.append((pid, q, "suggested by the world"))
+    asked = {q.lower() for _, q, _ in plan}
     for hint, q, why in QUESTIONS:
+        if q.lower() in asked:
+            continue
         pid = resolve(hint)
         if pid:
             plan.append((pid, q, why))
@@ -99,7 +134,7 @@ def _month_day(text, year):
 
 def apply_change(mold, order, world):
     text = order.get("request_text") or ""
-    eff = (order.get("virtual_now") or "")[:10] or date.today().isoformat()
+    eff = order.get("virtual_now") or date.today().isoformat()  # full timestamp: tickets opened after it follow the change
     year = int(eff[:4])
     pol = mold["policy"]
     pol["policy_version"] = int(pol.get("policy_version", 1)) + 1

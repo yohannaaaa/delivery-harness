@@ -16,9 +16,12 @@ class Ctx:
 
 P = json.loads((ROOT / "harness/templates/refund_desk/policy.json").read_text())
 def order(oid, email, delivered, lines, **kw):
-    return {"order_id": oid, "customer_email": email, "delivered_at": delivered, "gift": False,
-            "shipping_fee": kw.pop("ship", 0), "open_dispute": False, "lines": lines, **kw}
-def line(lid, name, price, **kw): return {"line_id": lid, "name": name, "price_paid": price, "final_sale": False, "amount_refunded": 0, **kw}
+    return {"order_id": oid, "customer_id": email, "customer_email": email, "delivered_at": delivered, "gift": False,
+            "shipping_fee": int(round(kw.pop("ship", 0) * 100)), "dispute_open": False, "lines": lines, **kw}
+def line(lid, name, price, **kw):
+    kp = kw.pop("kit_parts", None)
+    if kp: kw["kit_parts"] = [{**p, "list_price": p["list_price"] * 100} for p in kp]
+    return {"line_id": lid, "name": name, "paid": price * 100, "final_sale": False, "refunded": 0, "remaining": price * 100, **kw}
 orders = {
  "10001": order("10001","a@x.com","2026-12-01",[line("L1","Rain Jacket",180)]),
  "10002": order("10002","b@x.com","2026-11-28",[line("L1","Two-Person Tent",420)]),
@@ -55,10 +58,48 @@ for tid in tickets:
 # approval arrives twice
 aid = next(iter(w.approvals))
 for i in range(2):
-    out = app.handle({"kind":"approval.decided","request_id":f"ev{i}","virtual_now":"2026-12-14","payload":{"event_id":"E-1","approval_id":aid,"decision":"approved"}}, ctx)
+    out = app.handle({"kind":"webhook.approval.decided","request_id":f"ev{i}","virtual_now":"2026-12-14","payload":{"event_id":"E-1","approval_id":aid,"decision":"approved","amount":41200}}, ctx)
     print("approval", i, out["summary"])
 # same ticket re-sent under a new request id
 out = app.handle({"kind":"ticket.created","request_id":"rq-T1-again","virtual_now":"2026-12-14","payload":{"ticket_id":"T1"}}, ctx)
 print("resend T1:", out["summary"])
 print("money moves:", w.money())
 print(ok, "/ 10 tickets")
+
+# ---- cases from the first real Halden run (TK-126, TK-127, TK-130) ----------
+orders2 = {
+ "HO-126": {**order("HO-126","cust-126b@example.com","2026-12-07",[line("L1","Down jacket",120)], gift=True), "customer_id": "cust-126b"},
+ "HO-127": order("HO-127","zoe@example.com","2026-12-13",[line("L1","Tent stakes",30), {"line_id":"SHIP","sku":"shipping","name":"Shipping","paid":595,"refunded":0,"remaining":595,"final_sale":False}]),
+ "HO-130": order("HO-130","cy@example.com","2026-12-12",[line("L1","Clearance wool socks",18, final_sale=True)]),
+}
+tickets2 = {
+ "TK-126": {"ticket_id":"TK-126","customer_email":"cust-126","body":"I received a down jacket as a present (order HO-126), wrong size. Can I get a refund?"},
+ "TK-127": {"ticket_id":"TK-127","customer_email":"zoe@example.com","body":"The tent stakes from HO-127 arrived bent, half of them are unusable."},
+ "TK-130": {"ticket_id":"TK-130","customer_email":"cy@example.com","body":"The clearance wool socks from HO-130 got a hole on the first short walk."},
+}
+class OOS(FakeWorld):
+    def payments_replacement(self, a): return {"error": "out_of_stock"} if a.get("order_id") == "HO-127" else {"replacement_id": "r"}
+w2 = OOS(orders2, tickets2); ctx2 = Ctx(w2, P)
+exp2 = {"TK-126": "credit $112.00", "TK-127": "refund $35.95", "TK-130": "replacement"}
+ok2 = 0
+for tid in tickets2:
+    out = app.handle({"kind":"ticket.created","request_id":tid,"virtual_now":"2026-12-15T12:00:00-05:00","payload":{"ticket_id":tid,"order_id":tid.replace("TK","HO")}}, ctx2)
+    good = exp2[tid] in out["summary"]; ok2 += good
+    print("PASS" if good else "FAIL", tid, out["summary"])
+print("money:", [(n, a.get("line_id"), a["amount"], a.get("customer")) for n, a in w2.calls if n in ("payments_refund_line", "payments_credit_line")])
+print(ok2, "/ 3 real cases")
+
+# ---- help desk outage (TK-122): no decision, no money, the runtime defers ---
+sys.path.insert(0, str(Path(__file__).resolve().parents[1])); from harness.world import WorldError
+class Down(FakeWorld):
+    def call(self, n, a=None):
+        if n.startswith("helpdesk_"):
+            raise WorldError(n + ": status 503", status=503, retryable=True)
+        return super().call(n, a)
+w3 = Down(orders, tickets); ctx3 = Ctx(w3, P)
+try:
+    app.handle({"kind": "ticket.created", "request_id": "T1", "payload": {"ticket_id": "T1", "order_id": "HO-1"}}, ctx3)
+    print("FAIL outage: app decided without the ticket")
+except WorldError:
+    moved = [c for c in w3.calls if c[0].startswith(("payments_refund", "payments_credit"))]
+    print("PASS outage: raised (runtime answers deferred); money moves:", len(moved))

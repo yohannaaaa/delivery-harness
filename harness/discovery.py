@@ -13,7 +13,7 @@ import time
 from . import store
 from .world import World, WorldError
 
-MAX_QUESTIONS = 40  # the world allows 60 per order; keep a reserve
+MAX_QUESTIONS = 54  # the world allows 60 per order; keep a small reserve
 
 
 def _people(view: dict) -> list[dict]:
@@ -30,10 +30,26 @@ def _people(view: dict) -> list[dict]:
         elif isinstance(x, list):
             for v in x:
                 walk(v)
-    for key in ("people", "personas", "persons"):
-        if key in view:
-            walk(view[key])
-    if not found:
+    def find_key(x, depth=0):
+        if depth > 4:
+            return None
+        if isinstance(x, dict):
+            for key in ("personas", "people", "persons"):
+                if isinstance(x.get(key), list):
+                    return x[key]
+            for v in x.values():
+                r = find_key(v, depth + 1)
+                if r is not None:
+                    return r
+        return None
+    lst = find_key(view)
+    if lst is not None:
+        for x in lst:
+            if isinstance(x, dict) and (x.get("persona_id") or x.get("id")):
+                found.append({"id": x.get("persona_id") or x["id"], "name": x.get("display_name") or x.get("name", ""),
+                              "role": x.get("role") or x.get("title", ""), "about": x.get("ask_about") or x.get("about", ""),
+                              "suggested": x.get("suggested_questions") or []})
+    else:
         walk(view)
     seen, out = set(), []
     for p in found:
@@ -46,7 +62,7 @@ def ask(world: World, order: dict, persona_id: str, question: str, why: str) -> 
     t = time.time()
     try:
         res = world.call("ask_person", {"persona_id": persona_id, "question": question[:500]})
-        answer = res.get("answer") or res.get("text") or json.dumps(res)
+        answer = res.get("reply") or res.get("answer") or res.get("text") or json.dumps(res)
     except WorldError as e:
         answer = f"(no answer: {e})"
     store.append_jsonl(store.path("conversations", order["product_id"], f"{order['order_id']}.jsonl"), {

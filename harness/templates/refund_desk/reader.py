@@ -10,9 +10,14 @@ import re
 
 INJURY = r"\b(burn(ed|t)?|injur(y|ed|ies)|hurt|bleed|bled|blood|cut myself|hospital|fire|flared? up|explod|smoke|shock(ed)?|er visit|stitches|scald)"
 LEGAL = r"\b(lawyer|attorney|sue|suing|lawsuit|legal action|small claims|court|chargeback threat)"
-DEFECT = r"\b(defect|defective|broke|broken|stopped working|doesn'?t work|does not work|faulty|leak(ed|s|ing)?|crack(ed)?|tore|torn|ripped|seam|malfunction|dead on arrival)"
-DAMAGED = r"\b(arrived (cracked|broken|damaged|smashed|dented)|damaged (in|on|during) (shipping|arrival|delivery)|came (broken|damaged|cracked)|crushed box)"
-WRONG = r"\b(wrong (item|size|colou?r|product)|not what i ordered|sent me the wrong|received the wrong|different item)"
+DEFECT = (r"\b(defect|defective|broke|broken|stopped working|doesn'?t work|does not work|won'?t (turn on|work|charge|inflate|zip)|"
+          r"faulty|leak(ed|s|ing)?|crack(ed|s)?|tore|torn|rip(ped)?|seam|malfunction|dead on arrival|hole|came apart|"
+          r"fell apart|split|unravel(l?ed)?|peel(ed|ing)?|snapp(ed)?|delaminat|unusable|bent|zip(per)? (broke|stuck|failed))")
+DAMAGED = (r"\b(arrived (cracked|broken|damaged|smashed|dented|bent|torn|crushed|scratched)|damaged (in|on|during) "
+           r"(shipping|transit|arrival|delivery)|came (broken|damaged|cracked|bent)|crushed (box|package)|"
+           r"(was|were) (broken|damaged|cracked|bent) (when|on) (it|they)? ?arriv)")
+# "wrong size" is the customer's choice (not Halden's error); a wrong item or colour that was sent is ours
+WRONG = r"\b(wrong (item|product|colou?r|model)|not what i ordered|sent (me )?(the )?wrong|received the wrong|different item|instead of the)"
 USED = r"\b(worn|wore it|used it|used them|washed|after using|took it (camping|hiking)|on a trip)"
 UNUSED = r"\b(unused|unworn|never used|never worn|tags? (still )?on|with tags|in the box|unopened|brand new|original (condition|packaging))"
 MISSING = r"\b(missing|lost the|without the|don'?t have the|no longer have the)\b"

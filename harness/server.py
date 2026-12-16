@@ -9,6 +9,7 @@ Auth:   when HARNESS_SECRET is set, every call must carry
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -18,11 +19,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import deploy, pipeline, store
+from .config import config
 
 NAME = "delivery-harness"
 VERSION = pipeline.HARNESS_VERSION
 REPO_URL = os.environ.get("HARNESS_REPO_URL", "https://github.com/yohannaaaa/delivery-harness")
-SECRET = os.environ.get("HARNESS_SECRET", "")
 MAX_SKEW = 300  # seconds
 
 TOOLS = [
@@ -53,11 +54,22 @@ _inflight_lock = threading.Lock()
 DELIVER_TIMEOUT = float(os.environ.get("DELIVER_TIMEOUT", "100"))
 
 
+def _clean(result: dict) -> dict:
+    """Optional output fields are left out rather than sent as null (output schema)."""
+    out = {k: v for k, v in (result or {}).items() if v is not None}
+    if out.get("status") not in ("handled", "deferred", "rejected"):
+        out["status"] = "handled"
+    return out
+
+
 def _delivery_record(request_id):
-    return store.read_json(store.path("deliveries", "by_id", f"{request_id}.json"))
+    rec = store.read_json(store.path("deliveries", "by_id", f"{request_id}.json"))
+    if rec and isinstance(rec.get("result"), dict):
+        rec["result"] = _clean(rec["result"])
+    return rec
 
 
-def deliver(args: dict) -> dict:
+def deliver(args: dict, internal: bool = False) -> dict:
     rid = args["request_id"]
     # same request_id twice -> the first result, nothing changes
     with _inflight_lock:
@@ -72,8 +84,7 @@ def deliver(args: dict) -> dict:
     if not first:
         ev.wait(DELIVER_TIMEOUT)
         done = _delivery_record(rid)
-        return done["result"] if done else {"request_id": rid, "status": "deferred",
-                                            "served_by_version": None, "summary": "still in progress"}
+        return done["result"] if done else {"request_id": rid, "status": "deferred", "summary": "still in progress"}
     t0 = time.time()
     pid = args.get("product_id")
     version = deploy.live_version(pid)  # read once: a switch mid-request cannot drop it
@@ -83,17 +94,19 @@ def deliver(args: dict) -> dict:
         else:
             out = deploy.forward(pid, version, args, timeout=DELIVER_TIMEOUT)
         result = {"request_id": rid, "status": out.get("status", "handled"),
-                  "served_by_version": version, "summary": out.get("summary", "")[:1000]}
+                  "served_by_version": version, "summary": (out.get("summary") or "")[:2000]}
     except Exception as e:
         result = {"request_id": rid, "status": "deferred", "served_by_version": version,
                   "summary": f"held for review after an internal error ({type(e).__name__})"}
         store.log("deliver_error", request_id=rid, error=repr(e))
+    result = _clean(result)
     rec = {"t": store.now_iso(), "request_id": rid, "product_id": pid, "kind": args.get("kind"),
            "virtual_now": args.get("virtual_now"), "served_by_version": version,
            "status": result["status"], "seconds": round(time.time() - t0, 3),
            "summary": result["summary"], "result": result}
     store.write_json(store.path("deliveries", "by_id", f"{rid}.json"), rec)
-    store.append_jsonl(store.path("deliveries", f"{pid}.jsonl"), {k: v for k, v in rec.items() if k != "result"})
+    store.append_jsonl(store.path("deliveries", f"{pid}{'-webhooks' if internal else ''}.jsonl"),
+                       {k: v for k, v in rec.items() if k != "result"})
     with _inflight_lock:
         _inflight.pop(rid, None)
     ev.set()
@@ -109,7 +122,7 @@ def describe(_args=None) -> dict:
 DISPATCH = {
     "describe": describe,
     "submit_order": pipeline.accept,
-    "order_status": lambda a: pipeline.status(a["order_id"]),
+    "order_status": lambda a: pipeline.status(a["order_id"]),  # release is a version string
     "deliver": deliver,
 }
 
@@ -151,25 +164,37 @@ def handle_rpc(msg: dict) -> dict | None:
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32603, "message": repr(e)}}
 
 
-def _verify(headers, raw: bytes) -> str | None:
-    """Return an error string, or None if the call is authentic and fresh."""
-    if not SECRET:
-        return None
-    auth = headers.get("Authorization", "")
-    if not hmac.compare_digest(auth, f"Bearer {SECRET}"):
-        return "bad bearer token"
-    sig = headers.get("X-SimHours-Signature", "")
-    parts = dict(p.split("=", 1) for p in sig.split(",") if "=" in p)
+def secret() -> str:
+    return config.get("SIMHOURS_SIGNING_SECRET", "")
+
+
+def _key(sec: str) -> bytes:
+    return base64.b64decode(sec[6:]) if sec.startswith("whsec_") else sec.encode()
+
+
+def verify_standard_webhook(headers, raw: bytes, sec: str) -> str | None:
+    """Standard Webhooks: webhook-signature = v1,<base64 HMAC-SHA256 of
+    "{webhook-id}.{webhook-timestamp}.{body}">, keyed with the whsec_ secret.
+    Returns an error string, or None when the call is authentic and fresh."""
+    if not sec:
+        return None  # not registered yet: the first health check comes before the secret is saved
+    wid = headers.get("webhook-id", "")
+    ts = headers.get("webhook-timestamp", "")
+    sigs = headers.get("webhook-signature", "")
+    if not (wid and ts and sigs):
+        return "missing signature headers"
     try:
-        t = int(parts.get("t", "0"))
+        t = int(ts)
     except ValueError:
-        return "bad signature timestamp"
+        return "bad timestamp"
     if abs(time.time() - t) > MAX_SKEW:
-        return "stale signature"
-    want = hmac.new(SECRET.encode(), f"{t}.".encode() + raw, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(want, parts.get("v1", "")):
-        return "bad signature"
-    return None
+        return "timestamp too far off"
+    want = base64.b64encode(hmac.new(_key(sec), f"{wid}.{ts}.".encode() + raw, hashlib.sha256).digest()).decode()
+    for part in sigs.split():
+        ver, _, sig = part.partition(",")
+        if ver == "v1" and hmac.compare_digest(sig, want):
+            return None
+    return "bad signature"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -194,7 +219,29 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        err = _verify(self.headers, raw)
+        if self.path.startswith("/hooks/"):
+            return self._webhook(raw)
+        if self.path.startswith("/admin/hotfix") and self.client_address[0] in ("127.0.0.1", "::1"):
+            body = json.loads(raw or b"{}")
+            v = pipeline.hotfix(body["product_id"], body.get("reason", "hotfix"))
+            store.log("hotfix_started", product=body["product_id"], version=v, reason=body.get("reason"))
+            return self._send(200, {"started": v})
+        if self.path.startswith("/admin/replay") and self.client_address[0] in ("127.0.0.1", "::1"):
+            body = json.loads(raw or b"{}")
+            out = {}
+            for rid in body.get("request_ids", []):
+                old = _delivery_record(rid) or {}
+                out[rid] = deliver({"product_id": body["product_id"], "request_id": f"replay:{rid}",
+                                    "kind": old.get("kind", "ticket.created"), "virtual_now": old.get("virtual_now"),
+                                    "payload": {"ticket_id": rid}}, internal=True)
+                store.log("replayed", request_id=rid, result=out[rid])
+            return self._send(200, out)
+        if self.path.startswith("/admin/retry") and self.client_address[0] in ("127.0.0.1", "::1"):
+            body = json.loads(raw or b"{}")
+            v = pipeline.retry_change(body["order_id"])
+            store.log("retry_started", order_id=body["order_id"], version=v)
+            return self._send(200, {"started": v})
+        err = verify_standard_webhook(self.headers, raw, secret())
         if err:
             store.log("auth_refused", reason=err, path=self.path)
             return self._send(401, {"error": err})
@@ -205,21 +252,172 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(msg, list):
             out = [r for r in (handle_rpc(m) for m in msg) if r is not None]
             return self._send(200, out) if out else self._send(202)
-        if msg.get("method") in ("tools/call",):
+        wid = self.headers.get("webhook-id")
+        if msg.get("method") == "tools/call":
             p = msg.get("params") or {}
-            store.log("call", tool=p.get("name"),
+            store.log("call", tool=p.get("name"), webhook_id=wid,
                       ids={k: (p.get("arguments") or {}).get(k) for k in ("order_id", "request_id", "product_id", "kind")})
+            if wid:
+                # a repeated webhook-id is never acted on twice: answer with the first result
+                with _wid_lock:
+                    first = _wid_seen.get(wid)
+                    ev = None
+                    if first is None:
+                        ev = _wid_seen[wid] = threading.Event()
+                if first is not None:
+                    if isinstance(first, threading.Event):
+                        first.wait(120)
+                        first = _wid_seen.get(wid)
+                    if isinstance(first, dict):
+                        store.log("webhook_id_repeat", webhook_id=wid)
+                        return self._send(200, {"jsonrpc": "2.0", "id": msg.get("id"), "result": first})
+                out = handle_rpc(msg)
+                if out and "result" in out:
+                    with _wid_lock:
+                        _wid_seen[wid] = out["result"]
+                        _persist_wid(wid, out["result"])
+                else:
+                    with _wid_lock:
+                        _wid_seen.pop(wid, None)
+                if ev:
+                    ev.set()
+                return self._send(200, out)
         out = handle_rpc(msg)
         return self._send(202) if out is None else self._send(200, out)
+
+    def _webhook(self, raw: bytes):
+        """Events from the world to an app (approval.decided, refund.settled).
+        Verified with the run's webhook_secret, deduplicated on webhook-id,
+        acknowledged at once and passed to the product's live version."""
+        product_id = self.path.split("/hooks/", 1)[1].strip("/").split("?")[0]
+        sec = (store.read_json(store.path("products", product_id, "secrets.json"), {}) or {}).get("webhook_secret", "")
+        err = verify_standard_webhook(self.headers, raw, sec)
+        if err:
+            store.log("webhook_refused", product=product_id, reason=err)
+            return self._send(401, {"error": err})
+        wid = self.headers.get("webhook-id") or hashlib.sha256(raw).hexdigest()
+        rec_path = store.path("webhooks", product_id, f"{wid}.json")
+        try:
+            body = json.loads(raw or b"{}")
+        except ValueError:
+            return self._send(400, {"error": "bad json"})
+        with _wid_lock:
+            if rec_path.exists():
+                store.log("webhook_repeat", product=product_id, webhook_id=wid, type=body.get("type"))
+                return self._send(200, {"ok": True, "duplicate": True})
+            store.write_json(rec_path, {"t": store.now_iso(), "webhook_id": wid, "body": body})
+        store.log("webhook_received", product=product_id, webhook_id=wid, type=body.get("type"))
+        self._send(200, {"ok": True})
+        threading.Thread(target=_handle_webhook, args=(product_id, wid, body), daemon=True).start()
+
+
+_wid_lock = threading.Lock()
+_wid_seen: dict = {}
+
+
+def _persist_wid(wid, result):
+    store.write_json(store.path("webhook_ids", f"{hashlib.sha256(wid.encode()).hexdigest()[:32]}.json"),
+                     {"webhook_id": wid, "result": result})
+
+
+def _load_wids():
+    d = store.DATA / "webhook_ids"
+    if d.exists():
+        for f in d.glob("*.json"):
+            r = store.read_json(f, {}) or {}
+            if r.get("webhook_id"):
+                _wid_seen[r["webhook_id"]] = r["result"]
+
+
+def call_tool(name: str, args: dict, wid: str | None = None) -> dict:
+    """One tool call from Sim Hours that did not come over HTTP (the relay).
+    Same rules: a repeated webhook-id gets the first result and nothing is redone."""
+    msg = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args or {}}}
+    store.log("call", via="relay", tool=name, webhook_id=wid,
+              ids={k: (args or {}).get(k) for k in ("order_id", "request_id", "product_id", "kind")})
+    if wid:
+        with _wid_lock:
+            first = _wid_seen.get(wid)
+            ev = None
+            if first is None:
+                ev = _wid_seen[wid] = threading.Event()
+        if first is not None:
+            if isinstance(first, threading.Event):
+                first.wait(120)
+                first = _wid_seen.get(wid)
+            if isinstance(first, dict):
+                store.log("webhook_id_repeat", webhook_id=wid)
+                return first
+    out = handle_rpc(msg) or {}
+    result = out.get("result") or {"isError": True, "structuredContent": {"error": str(out.get("error"))}}
+    if wid:
+        with _wid_lock:
+            if "result" in out:
+                _wid_seen[wid] = result
+                _persist_wid(wid, result)
+            else:
+                _wid_seen.pop(wid, None)
+        if ev:
+            ev.set()
+    return result
+
+
+def accept_webhook(product_id: str | None, wid: str, body: dict) -> bool:
+    """A world event for an app (over the relay). Returns False for a repeat."""
+    if not product_id:
+        product_id = _guess_product(body)
+    rec_path = store.path("webhooks", product_id or "unknown", f"{hashlib.sha256(wid.encode()).hexdigest()[:40]}.json")
+    with _wid_lock:
+        if rec_path.exists():
+            store.log("webhook_repeat", product=product_id, webhook_id=wid, type=body.get("type"))
+            return False
+        store.write_json(rec_path, {"t": store.now_iso(), "webhook_id": wid, "body": body})
+    store.log("webhook_received", via="relay", product=product_id, webhook_id=wid, type=body.get("type"))
+    if product_id:
+        threading.Thread(target=_handle_webhook, args=(product_id, wid, body), daemon=True).start()
+    return True
+
+
+def _guess_product(body: dict) -> str | None:
+    """Webhooks name a run, not a product: pick the live product of that run (or the only live one)."""
+    base = store.DATA / "products"
+    live = [d.name for d in base.iterdir() if (d / "deploy.json").exists()] if base.exists() else []
+    run_id = body.get("run_id") or (body.get("data") or {}).get("run_id")
+    if run_id:
+        for o in (store.DATA / "orders").glob("*.json") if (store.DATA / "orders").exists() else []:
+            od = store.read_json(o, {}) or {}
+            if od.get("run_id") == run_id and od.get("product_id") in live:
+                return od["product_id"]
+    if len(live) == 1:
+        return live[0]
+    newest = sorted(live, key=lambda n: (base / n / "deploy.json").stat().st_mtime)
+    return newest[-1] if newest else None
+
+
+def _handle_webhook(product_id, wid, body):
+    """Pass a world event to the live app version, as an internal delivery."""
+    rid = f"webhook:{wid}"
+    data = body.get("data") or {}
+    deliver({"product_id": product_id, "request_id": rid, "kind": f"webhook.{body.get('type', 'event')}",
+             "virtual_now": body.get("timestamp"), "payload": {**data, "event_id": data.get("event_id") or wid,
+                                                               "type": body.get("type")}},
+            internal=True)
 
 
 def main():
     port = int(os.environ.get("PORT", "8080"))
-    store.log("front_door_start", port=port, auth="on" if SECRET else "OFF (no HARNESS_SECRET yet)")
+    store.log("front_door_start", port=port, auth="on" if secret() else "OFF (no SIMHOURS_SIGNING_SECRET yet)",
+              public_url=config.get("HARNESS_PUBLIC_URL", ""))
+    _load_wids()
     deploy.restore()
+    if config.get("SIMHOURS_RELAY_KEY"):
+        from . import relay
+        relay.start()
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     try:
         srv.serve_forever()
+    except KeyboardInterrupt:
+        store.log("front_door_stop", reason="Ctrl+C")
     finally:
         deploy.stop_all()
 
