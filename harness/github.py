@@ -114,9 +114,28 @@ def comment(name: str, number: int, body: str) -> None:
 
 def push(repo_dir, name: str, branch: str = "main") -> None:
     """Push the local product repository with a short-lived installation token
-    (passed in the URL for this one command only, never stored in git config)."""
-    url = f"https://x-access-token:{token()}@github.com/{org()}/{name}.git"
-    r = subprocess.run(["git", "push", url, f"HEAD:{branch}"], cwd=repo_dir, capture_output=True, text=True)
+    (passed in the URL for this one command only, never stored in git config).
+
+    If the remote branch already has history (an earlier run built the same
+    product), it is fetched and joined with a merge that keeps this build's
+    files ("-s ours"), so every earlier commit stays in the repo and this
+    run's commits keep their own ids."""
+    tok = token()
+    url = f"https://x-access-token:{tok}@github.com/{org()}/{name}.git"
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=repo_dir, capture_output=True, text=True)
+    r = git("push", url, f"HEAD:{branch}")
+    if r.returncode != 0 and ("fetch first" in r.stderr or "non-fast-forward" in r.stderr
+                              or "remote contains work" in r.stderr):
+        f = git("fetch", url, branch)
+        if f.returncode != 0:
+            raise RuntimeError("git fetch failed: " + f.stderr.replace(tok, "***")[-300:])
+        m = git("-c", "user.name=delivery-harness", "-c", "user.email=harness@users.noreply.github.com",
+                "merge", "--allow-unrelated-histories", "-s", "ours", "--no-edit",
+                "-m", f"Keep earlier history of {branch}; this build's files win", "FETCH_HEAD")
+        if m.returncode != 0:
+            raise RuntimeError("git merge failed: " + m.stderr[-300:])
+        r = git("push", url, f"HEAD:{branch}")
     if r.returncode != 0:
-        raise RuntimeError("git push failed: " + r.stderr.replace(token(), "***")[-300:])
+        raise RuntimeError("git push failed: " + r.stderr.replace(tok, "***")[-300:])
     store.log("github_pushed", repo=f"{org()}/{name}")
