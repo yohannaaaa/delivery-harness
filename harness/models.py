@@ -1,0 +1,250 @@
+"""Model calls for the harness stages (discovery, mold, builder, examiner).
+
+Every call goes through one OpenAI-compatible chat client:
+  * openrouter -> https://openrouter.ai/api/v1            key OPENROUTER_API_KEY
+  * gemini     -> Google's OpenAI-compatible endpoint      key GEMINI_API_KEY
+  * sandbox    -> SIMHOURS_MODEL_OPENAI_BASE_URL           key SIMHOURS_MODEL_API_KEY
+  * anthropic  -> SIMHOURS_MODEL_ANTHROPIC_BASE_URL (messages API), sandbox only
+
+Routing: each role (builder, examiner, discovery) has an ordered list of
+"provider:model" routes in .env (ROUTE_BUILDER=..., comma separated). The first
+route that answers wins; a failed route is logged and the next one is tried.
+Each call is recorded (role, provider, model, tokens, cost, seconds, outcome)
+so the ledger and RESULTS.md can add them up. Cost is only what the provider
+reports (OpenRouter returns usage.cost); free routes record 0; nothing is guessed.
+Keys are never logged."""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+import urllib.error
+import urllib.request
+
+from .config import config
+from . import store
+
+PROVIDERS = {
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+}
+
+DEFAULT_ROUTES = {
+    # The builder and the examiner never share a model (the two lists are disjoint).
+    # Free tiers get busy (503/429), so each role has fall-backs and chat() waits and
+    # retries the whole list for up to MODEL_PATIENCE_S before giving up.
+    "builder": "gemini:gemini-2.5-flash,gemini:gemini-3.5-flash-lite,gemini:gemini-3.7-flash,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+    "examiner": "gemini:gemini-3.1-flash-lite,gemini:gemini-3.5-flash,openrouter:google/gemma-4-31b-it:free,openrouter:z-ai/glm-5.3:free",
+    "discovery": "gemini:gemini-2.5-flash,gemini:gemini-3.5-flash-lite,gemini:gemini-3.7-flash,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+}
+
+_spent_lock = threading.Lock()
+_spent_usd = 0.0
+
+
+class ModelError(Exception):
+    pass
+
+
+def sandbox() -> bool:
+    return bool(config.get("SIMHOURS_MODEL_API_KEY"))
+
+
+def routes(role: str) -> list[tuple[str, str]]:
+    if sandbox():
+        raw = config.get(f"SANDBOX_ROUTE_{role.upper()}") or ""
+        if not raw:
+            raw = _sandbox_auto(role)
+    else:
+        raw = config.get(f"ROUTE_{role.upper()}") or DEFAULT_ROUTES.get(role, DEFAULT_ROUTES["builder"])
+    out = []
+    for part in raw.split(","):
+        part = part.strip()
+        if part and ":" in part:
+            prov, model = part.split(":", 1)
+            out.append((prov.strip(), model.strip()))
+    return out
+
+
+_gateway_models: list | None = None
+
+# cheaper/faster first for the builder; a different model for the examiner
+_PREFER = ["flash", "mini", "haiku", "small", "lite", "sonnet", "4o", "pro", ""]
+
+
+def _sandbox_auto(role: str) -> str:
+    """Pick models the sandbox's gateway actually offers (listed once), builder and
+    examiner on different models. Each choice is logged."""
+    global _gateway_models
+    if _gateway_models is None:
+        _gateway_models = []
+        for prov in ("sandbox", "anthropic"):
+            base, key, style = _endpoint(prov)
+            if not base or not key:
+                continue
+            try:
+                hdr = {"Authorization": f"Bearer {key}"} if style == "openai" else {"x-api-key": key, "anthropic-version": "2023-06-01"}
+                url = base + ("/models" if style == "openai" else "/v1/models")
+                req = urllib.request.Request(url, headers=hdr)
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    ids = [m.get("id") for m in json.loads(r.read()).get("data", []) if m.get("id")]
+                _gateway_models += [(prov, i) for i in ids]
+            except Exception as e:
+                store.log("gateway_models_failed", provider=prov, error=str(e)[:200])
+        store.log("gateway_models", models=[f"{p}:{m}" for p, m in _gateway_models][:60])
+    ranked = sorted(_gateway_models, key=lambda pm: next(i for i, k in enumerate(_PREFER) if k in pm[1].lower()))
+    if not ranked:
+        m = config.get("SANDBOX_MODEL", "")
+        return f"sandbox:{m}" if m else ""
+    if role == "examiner":
+        builder = ranked[0]
+        others = [pm for pm in ranked if pm != builder]
+        pick = others + [builder] if others else ranked
+    else:
+        pick = ranked
+    return ",".join(f"{p}:{m}" for p, m in pick[:3])
+
+
+def _endpoint(provider: str) -> tuple[str, str, str]:
+    """(base_url, api_key, style) for a provider."""
+    if provider == "sandbox":
+        return config.get("SIMHOURS_MODEL_OPENAI_BASE_URL").rstrip("/"), config.get("SIMHOURS_MODEL_API_KEY"), "openai"
+    if provider == "anthropic":
+        return config.get("SIMHOURS_MODEL_ANTHROPIC_BASE_URL").rstrip("/"), config.get("SIMHOURS_MODEL_API_KEY"), "anthropic"
+    base, keyname = PROVIDERS[provider]
+    return base, config.get(keyname), "openai"
+
+
+def _post(url: str, body: dict, headers: dict, timeout: float) -> dict:
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", **headers})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def _budget_left() -> float | None:
+    b = config.get("SIMHOURS_BUDGET_USD")
+    if not b:
+        return None
+    try:
+        return float(b) - _spent_usd
+    except ValueError:
+        return None
+
+
+def chat(role: str, system: str, user: str, **kw) -> dict:
+    """Ask the role's model; when every route is busy, wait and try the list again
+    (10 s, 20 s, 30 s ...) for up to MODEL_PATIENCE_S seconds (default 300)."""
+    patience = float(config.get("MODEL_PATIENCE_S", "300"))
+    t0, wait = time.time(), 10
+    while True:
+        try:
+            return _chat_once(role, system, user, **kw)
+        except ModelError as e:
+            busy = any(k in str(e) for k in ("HTTP 503", "HTTP 429", "HTTP 529", "HTTP 500", "HTTP 502",
+                                              "timed out", "Timeout", "empty answer", "URLError"))
+            if not busy or "budget" in str(e) or time.time() - t0 + wait > patience:
+                raise
+            store.log("models_busy_waiting", role=role, wait_s=wait, error=str(e)[-200:])
+            time.sleep(wait)
+            wait = min(wait + 10, 60)
+
+
+def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max_tokens: int = 4000,
+               temperature: float = 0.2, timeout: float = 120, context: dict | None = None) -> dict:
+    """Ask the role's model once down its route list."""
+    global _spent_usd
+    left = _budget_left()
+    if left is not None and left <= 0.01:
+        raise ModelError("budget exhausted (SIMHOURS_BUDGET_USD)")
+    errors = []
+    for provider, model in routes(role):
+        try:
+            base, key, style = _endpoint(provider)
+        except KeyError:
+            errors.append(f"{provider}: unknown provider"); continue
+        if not key or not base:
+            errors.append(f"{provider}: no key"); continue
+        for attempt in range(3):
+            t0 = time.time()
+            try:
+                if style == "anthropic":
+                    res = _post(base + "/v1/messages", {
+                        "model": model, "max_tokens": max_tokens, "temperature": temperature,
+                        "system": system, "messages": [{"role": "user", "content": user}]},
+                        {"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout)
+                    text = "".join(b.get("text", "") for b in res.get("content", []) if b.get("type") == "text")
+                    u = res.get("usage", {})
+                    tin, tout, cost = u.get("input_tokens", 0), u.get("output_tokens", 0), None
+                else:
+                    body = {"model": model, "temperature": temperature, "max_tokens": max_tokens,
+                            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+                    if json_out and provider != "openrouter":
+                        body["response_format"] = {"type": "json_object"}
+                    if provider == "openrouter":
+                        body["usage"] = {"include": True}
+                    res = _post(base + "/chat/completions", body, {"Authorization": f"Bearer {key}"}, timeout)
+                    text = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+                    u = res.get("usage") or {}
+                    tin, tout = u.get("prompt_tokens", 0), u.get("completion_tokens", 0)
+                    cost = u.get("cost")
+                secs = round(time.time() - t0, 2)
+                if not text.strip():
+                    raise ModelError("empty answer")
+                cost = float(cost) if cost is not None else (0.0 if provider in ("gemini",) or model.endswith(":free") else None)
+                if cost:
+                    with _spent_lock:
+                        _spent_usd += cost
+                rec = {"role": role, "provider": provider, "model": model, "tokens_in": tin, "tokens_out": tout,
+                       "cost_usd": cost, "seconds": secs, "outcome": "ok", **(context or {})}
+                store.append_jsonl(store.path("logs", "model_calls.jsonl"), {"t": store.now_iso(), **rec})
+                return {"text": text, **rec}
+            except urllib.error.HTTPError as e:
+                msg = e.read().decode(errors="replace")[:300]
+                errors.append(f"{provider}:{model}: HTTP {e.code} {msg}")
+                store.append_jsonl(store.path("logs", "model_calls.jsonl"), {
+                    "t": store.now_iso(), "role": role, "provider": provider, "model": model,
+                    "outcome": f"http_{e.code}", "seconds": round(time.time() - t0, 2), **(context or {})})
+                if e.code in (429, 500, 502, 503, 504) and attempt < 1:
+                    time.sleep(4 * (attempt + 1)); continue
+                break
+            except Exception as e:  # network, timeout, empty
+                errors.append(f"{provider}:{model}: {type(e).__name__}: {str(e)[:200]}")
+                store.append_jsonl(store.path("logs", "model_calls.jsonl"), {
+                    "t": store.now_iso(), "role": role, "provider": provider, "model": model,
+                    "outcome": type(e).__name__, "seconds": round(time.time() - t0, 2), **(context or {})})
+                if attempt < 1 and not isinstance(e, TimeoutError) and "timed out" not in str(e):
+                    time.sleep(3); continue
+                break
+    raise ModelError("; ".join(errors)[-1200:])
+
+
+def parse_json(text: str):
+    """Take the JSON out of a model answer (it may sit inside ```json fences)."""
+    t = text.strip()
+    m = re.search(r"```(?:json)?\s*(.*?)```", t, re.S)
+    if m:
+        t = m.group(1).strip()
+    try:
+        return json.loads(t)
+    except json.JSONDecodeError:
+        pass
+    for open_, close in (("{", "}"), ("[", "]")):
+        a, b = t.find(open_), t.rfind(close)
+        if a != -1 and b > a:
+            try:
+                return json.loads(t[a:b + 1])
+            except json.JSONDecodeError:
+                continue
+    raise ModelError("answer was not JSON: " + t[:200])
+
+
+def chat_json(role: str, system: str, user: str, **kw):
+    out = chat(role, system + "\nAnswer with JSON only, no prose.", user, json_out=True, **kw)
+    return parse_json(out["text"]), out
+
+
+def spent_usd() -> float:
+    return _spent_usd

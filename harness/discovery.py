@@ -102,6 +102,12 @@ def discover(order: dict, world: World | None) -> dict:
         people = _people(view)
         mold["people"] = people
         from . import playbooks
+        if playbooks.questions_for(order, people) is None and world:
+            # no playbook for this client: model-planned discovery and a model-written mold
+            from . import discovery_ai
+            mold = discovery_ai.discover(order, world, view, people, mold)
+            write_mold(mold)
+            return mold
         plan = playbooks.questions_for(order, people) or [
             (p["id"], q, why) for p in people for q, why in generic_questions(p, order.get("request_text", ""))]
         for persona_id, q, why in plan[:MAX_QUESTIONS]:
@@ -122,6 +128,11 @@ def apply_change(order: dict, world: World | None, product_id: str) -> dict:
     mold.setdefault("changes", []).append({"order_id": order["order_id"], "text": order.get("request_text"),
                                            "virtual_now": order.get("virtual_now")})
     mold["_questions"] = 0
+    if mold.get("template") == "generic":
+        from . import discovery_ai
+        mold = discovery_ai.apply_change(order, world, mold)
+        write_mold(mold)
+        return mold
     from . import playbooks
     playbooks.apply_change(mold, order, world)
     write_mold(mold)

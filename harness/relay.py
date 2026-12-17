@@ -69,6 +69,8 @@ def handle(item: dict) -> tuple[dict | None, dict | None]:
         wid = str(_first(item, "webhook_id", "webhook-id") or _first(body, "webhook_id", "id") or item.get("message_id"))
         envelope = body if "type" in body else (_first(body, "body", "event") or body)
         product = _first(item, "product_id") or _first(body, "product_id")
+        if isinstance(envelope, dict) and item.get("run_id") and not envelope.get("run_id"):
+            envelope = {**envelope, "run_id": item.get("run_id")}   # lets the front door pick the run's product
         server.accept_webhook(product, wid, envelope)
         return {"ok": True}, None
     # a contract call: find the tool name and its arguments, whatever the wrapping

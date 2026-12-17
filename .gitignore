@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 .env
 data-run1/
+data-trial/
+data-archive/

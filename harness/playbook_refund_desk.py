@@ -19,8 +19,13 @@ POLICY_FILE = Path(__file__).resolve().parent / "templates" / TEMPLATE / "policy
 
 
 def matches(order: dict) -> bool:
-    t = (order.get("request_text") or "").lower()
-    return "refund" in t or "returns" in t
+    # only the solved case uses the prepared refund-desk template; every other
+    # client (Friday's included) goes through model-planned discovery and the AI builder
+    from .config import config
+    if config.get("FORCE_GENERIC") == "1":     # test switch: send every client down the AI path
+        return False
+    c = (order.get("client_name") or "").lower()
+    return "halden" in c or "contract check" in c
 
 
 # persona hints -> questions (asked only to people the world lists)

@@ -176,6 +176,15 @@ class World:
                         raise WorldError(f"{name}: status {st}: {json.dumps(data.get('response'))[:300]}", status=st,
                                          retryable=retry)
                     out = data.get("response", data) if isinstance(data, dict) else data
+                # a service error can also come back as a plain result: {"error": "...", "status": 503}
+                if isinstance(out, dict) and out.get("error") and isinstance(out.get("status"), int) \
+                        and out["status"] >= 400 and len(out) <= 3:
+                    st = out["status"]
+                    retry = st in (429, 500, 502, 503, 504)
+                    if retry and attempt < retries:
+                        time.sleep(delay); delay *= 2
+                        continue
+                    raise WorldError(f"{name}: status {st}: {out.get('error')}", status=st, retryable=retry)
                 if res.get("isError") and _looks_retryable(out) and attempt < retries:
                     time.sleep(delay); delay *= 2
                     continue

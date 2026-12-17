@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from . import github, store
+from .config import config
 
 TEMPLATES = Path(__file__).resolve().parent / "templates"
 
@@ -29,7 +30,7 @@ def product_repo(product_id: str) -> Path:
     return repo
 
 
-def build(product_id: str, version: str, mold: dict, order: dict):
+def build(product_id: str, version: str, mold: dict, order: dict, files: dict | None = None, info: dict | None = None):
     template = mold.get("template", "echo")
     repo = product_repo(product_id)
     # the repo holds the mold and the current code; each version is a commit
@@ -40,9 +41,11 @@ def build(product_id: str, version: str, mold: dict, order: dict):
     (repo / "mold.json").write_text(json.dumps({k: v for k, v in mold.items() if not k.startswith("_")}, indent=2))
     if mold.get("policy"):
         (repo / "app" / "policy.json").write_text(json.dumps(mold["policy"], indent=2))
+    for name, text in (files or {}).items():   # code written by the builder model, plan, policy
+        (repo / "app" / name).write_text(text)
     repo_url, issue = str(repo), f"order {order['order_id']}"
     gh_note = "github off"
-    use_github = github.enabled() and not order.get("_synthetic")
+    use_github = github.enabled() and not order.get("_synthetic") and not order.get("_no_github") and not config.get("SIMHOURS_GIT_REMOTE")
     if use_github:
         try:
             repo_url = github.ensure_repo(product_id, f"{order.get('client_name') or product_id}: built by delivery-harness")
@@ -59,6 +62,14 @@ def build(product_id: str, version: str, mold: dict, order: dict):
          f"{version}: {order.get('kind', 'new_product')} for {order.get('client_name') or product_id} ({issue})\n\n"
          f"Issue: {issue}\nRun: {order.get('run_id')}\nOrder: {order['order_id']}\nTemplate: {template}")
     commit = _git(repo, "rev-parse", "HEAD")
+    from . import gitremote
+    if gitremote.enabled():
+        try:
+            repo_url = gitremote.push(repo, product_id)
+            gh_note = f"pushed to sandbox git ({issue})"
+        except Exception as e:
+            store.log("sandbox_git_failed", error=str(e)[:300])
+            gh_note = f"sandbox push failed: {e}"[:200]
     if use_github and repo_url.startswith("https://"):
         try:
             github.push(repo, product_id)
@@ -67,5 +78,9 @@ def build(product_id: str, version: str, mold: dict, order: dict):
             gh_note += f"; push failed: {e}"[:200]
     vdir = store.path("products", product_id, "versions", version, ".keep").parent
     shutil.copytree(repo / "app", vdir, dirs_exist_ok=True)
-    return vdir, commit, {"harness": "template", "model": "none", "note": f"template {template}; {gh_note}",
-                          "repo_url": repo_url, "release_notes": f"{version} from mold v{mold.get('version')} ({issue})"}
+    base = {"harness": "template", "model": "none", "note": f"template {template}; {gh_note}"}
+    if info:
+        base.update(info); base["note"] = f"{info.get('note', '')}; {gh_note}"
+    return vdir, commit, {**base,
+                          "repo_url": repo_url, "issue": issue,
+                          "release_notes": f"{version} from mold v{mold.get('version')} ({issue})"}

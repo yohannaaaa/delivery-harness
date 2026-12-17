@@ -55,24 +55,58 @@ def accept(args: dict) -> dict:
     order_id = args["order_id"]
     with _orders_lock:
         existing = get_order(order_id)
+        if existing and existing.get("run_id") != args.get("run_id"):
+            # order ids repeat across runs (each run starts at order 1): keep the old one aside
+            old = _order_path(order_id)
+            old.rename(old.with_name(f"{order_id}--{existing.get('run_id')}.json"))
+            existing = None
         if existing:
             # the same order_id twice is one order: the same answer, word for word
             return existing.get("answer") or {"accepted": True, "product_id": existing["product_id"],
                                               "message": f"{existing.get('kind')} order accepted"}
         kind = args.get("kind", "new_product")
         product_id = args.get("product_id") if kind == "change" else f"{slug(args.get('client_name'))}-desk"
+        if kind != "change":
+            _new_epoch(product_id, args.get("run_id"))
         answer = {"accepted": True, "product_id": product_id,
                   "message": f"{kind} order accepted; building {product_id} in the background"}
         real = str((args.get("world") or {}).get("mcp_url", "")).startswith("https://") and \
             not str(args.get("run_id", "")).startswith("check-")
         order = {**args, "product_id": product_id, "state": "queued", "stage": "queued",
-                 "received": store.now_iso(), "answer": answer, "_synthetic": not real}
+                 "received": store.now_iso(), "answer": answer, "_synthetic": not real,
+                 # the contract-check scenario is a self-test: no product repository for it
+                 "_no_github": "contract check" in str(args.get("client_name", "")).lower()}
         store.write_json(_order_path(order_id), order)
     # the world tokens are secrets: keep them out of every log
     store.log("order_received", order_id=order_id, kind=kind, product=product_id,
               client=args.get("client_name"), run_id=args.get("run_id"))
     threading.Thread(target=_run_order, args=(order_id,), daemon=True).start()
     return answer
+
+
+def _new_epoch(product_id, run_id):
+    """A new run of the same client: archive the product's earlier run (state,
+    versions, mold) so nothing from it leaks into this one, and record the run."""
+    pdir = store.DATA / "products" / product_id
+    cur = store.read_json(pdir / "run.json", {}) or {}
+    if pdir.exists() and cur.get("run_id") != run_id:
+        live = deploy.live_version(product_id)
+        for v in [live] if live else []:
+            try:
+                deploy.stop(product_id, v, drain_seconds=0)
+            except Exception:
+                pass
+        dest = store.DATA / "archive" / str(cur.get("run_id") or "unknown") / "products" / product_id
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            dest = dest.with_name(f"{product_id}-{int(time.time())}")
+        shutil.move(str(pdir), str(dest))
+        store.log("product_archived", product=product_id, old_run=cur.get("run_id"), to=str(dest))
+    store.write_json(pdir / "run.json", {"run_id": run_id, "started": store.now_iso()})
+
+
+def run_of(product_id) -> str:
+    return str((store.read_json(store.DATA / "products" / product_id / "run.json", {}) or {}).get("run_id") or "none")
 
 
 def status(order_id: str) -> dict:
@@ -195,6 +229,12 @@ def _build_gate_deploy(order, world, mold, version, previous):
     from . import builder, checks
     pid = order["product_id"]
     oid = order["order_id"]
+    if mold.get("template") == "generic":
+        out = _ai_build(order, world, mold, version, previous)
+        if out is None:
+            return
+        vdir, commit, build_info = out
+        return _deploy_release(order, world, vdir, commit, build_info, version, previous)
 
     t = time.time(); set_state(oid, "building", "implement")
     vdir, commit, build_info = builder.build(pid, version, mold, order)
@@ -211,6 +251,12 @@ def _build_gate_deploy(order, world, mold, version, previous):
         set_state(oid, "failed", "evaluate", note=f"gate refused: {verdict['failed'][:5]}")
         return
 
+    return _deploy_release(order, world, vdir, commit, build_info, version, previous)
+
+
+def _deploy_release(order, world, vdir, commit, build_info, version, previous):
+    pid = order["product_id"]
+    oid = order["order_id"]
     t = time.time(); set_state(oid, "deploying", "deploy")
     w = order.get("world") or {}
     real = str(w.get("mcp_url", "")).startswith("https://")
@@ -262,3 +308,160 @@ def _record_release(order, release):
     store.append_jsonl(store.path("releases.jsonl"), {
         "t": store.now_iso(), "run_id": order.get("run_id"), "order_id": order["order_id"],
         "kind": order.get("kind"), **release})
+
+
+# ---- the AI path: plan -> (examine || implement) -> evaluate -> release ------------
+SAFE_RULES = """# Safe mode: written by the harness (not a model) when no built version passed the gate.
+# It moves no money and changes nothing; every request is left for a person.
+def subject(delivery):
+    p = delivery.get("payload") or {}
+    for k, v in p.items():
+        if k.endswith("_id") and v:
+            return str(v)
+    return str(delivery.get("request_id"))
+
+def gather(delivery, w):
+    return {"kind": delivery.get("kind")}
+
+def decide(facts, policy, now):
+    return {"outcome": "handoff", "amount": None, "rules": [], "status": "deferred",
+            "summary": "safe mode: no version passed the gate; held for a person", "actions": [], "approval": None}
+"""
+
+
+def _ai_build(order, world, mold, version, previous):
+    """Returns (vdir, commit, build_info) or None when the order failed."""
+    import concurrent.futures as cf
+    import shutil
+    from . import ai_build as ab, builder, checks_repo, models
+    from .config import config
+    pid, oid = order["product_id"], order["order_id"]
+    ctx = {"product": pid, "order_id": oid}
+    min_pass = float(config.get("GATE_MIN_PASS", "0.8"))
+    prev_dir = store.path("products", pid, "versions", previous, ".keep").parent if previous else None
+    prev_plan = store.read_json(prev_dir / "plan.json") if prev_dir and (prev_dir / "plan.json").exists() else None
+    prev_code = (prev_dir / "rules.py").read_text() if prev_dir and (prev_dir / "rules.py").exists() else ""
+
+    t = time.time(); set_state(oid, "building", "plan")
+    catalog = ab.tool_catalog(world) if world else (prev_plan or {}).get("_catalog", [])
+    tot = ab.new_tot()
+    plan = ab.plan(mold, catalog, prev_plan, tot, {**ctx, "stage": "plan"})
+    plan["_catalog"] = catalog
+    policy = ab.policy_values(plan)
+    policy["_guard"] = {"money_tools": plan.get("money_tools") or [], "amount_arg": plan.get("amount_arg") or "amount",
+                        "approval_limit": plan.get("approval_limit"),
+                        "approval_limit_previous": plan.get("approval_limit_previous")}
+    ledger(pid, order, "plan", t, "ok", harness="delivery-harness/ai_build.plan", model=tot["model"],
+           tokens_in=tot["tokens_in"], tokens_out=tot["tokens_out"], cost_usd=tot["cost"],
+           note=f"{len(plan.get('facts', {}))} facts, {len(plan.get('outcomes', []))} outcomes")
+
+    # the examiner (a different model) writes the checks while the builder writes the code
+    def do_examine():
+        te = time.time(); et = ab.new_tot()
+        cases = ab.examine(mold, plan, et, {**ctx, "stage": "examine"})
+        ledger(pid, order, "examine", te, "ok", harness="delivery-harness/ai_build.examine", model=et["model"],
+               tokens_in=et["tokens_in"], tokens_out=et["tokens_out"], cost_usd=et["cost"],
+               note=f"{len(cases)} cases (held outside the builder's reach)")
+        return cases, et["model"]
+
+    stage_dir = store.path("products", pid, "staging", version, ".keep").parent
+    shutil.copytree(TEMPLATES_GENERIC, stage_dir, dirs_exist_ok=True)
+    (stage_dir / "policy.json").write_text(json.dumps(policy, indent=1))
+
+    best = None   # (pass_rate, code, results, dry)
+    revisions = []
+    feedback, code = "", prev_code
+    with cf.ThreadPoolExecutor(max_workers=1) as ex:
+        fut = ex.submit(do_examine)
+        cases, examiner_model = None, "none"
+        for attempt in range(1, 4):
+            ti = time.time(); bt = ab.new_tot(); set_state(oid, "building", "implement")
+            try:
+                code = ab.implement(mold, plan, catalog, code, feedback, bt, {**ctx, "stage": "implement"})
+            except models.ModelError as e:
+                ledger(pid, order, "implement", ti, "error", harness="delivery-harness/ai_build.implement",
+                       note=f"attempt {attempt}: {e}"[:300]); continue
+            errs = ab.static_check(code)
+            ledger(pid, order, "implement", ti, "ok" if not errs else "static_fail",
+                   harness="delivery-harness/ai_build.implement", model=bt["model"], tokens_in=bt["tokens_in"],
+                   tokens_out=bt["tokens_out"], cost_usd=bt["cost"], note=f"attempt {attempt}; {'; '.join(errs)[:200]}")
+            if errs:
+                feedback = "Static problems:\n" + "\n".join(errs); continue
+            (stage_dir / "rules.py").write_text(code)
+            set_state(oid, "testing", "evaluate")
+            if cases is None:
+                try:
+                    cases, examiner_model = fut.result(timeout=420)
+                except Exception as e:
+                    store.log("examine_failed", error=str(e)[:300]); cases = []
+            tv = time.time()
+            dry = ab.dry_run(stage_dir, world, policy)
+            results = ab.gate_cases(stage_dir, cases, policy, plan.get("money_unit", ""))
+            rate = (sum(r["ok"] for r in results) / len(results)) if results else 0.0
+            ledger(pid, order, "evaluate", tv, "pass" if rate >= min_pass and not dry else "fail",
+                   harness="delivery-harness/gate", note=f"attempt {attempt}: {sum(r['ok'] for r in results)}/{len(results)} checks; "
+                                                         f"{len(dry)} dry-run problems")
+            if best is None or (not dry, rate) > (not best[3], best[0]):
+                best = (rate, code, results, dry)
+            if rate >= min_pass and not dry:
+                break
+            if attempt == 2 and results and rate < min_pass:
+                # the examiner re-derives its own failing cases from the mold (it never sees the code)
+                try:
+                    rt = time.time(); xt = ab.new_tot()
+                    cases, revs = ab.review_cases(mold, plan, cases, results, xt, {**ctx, "stage": "examine-review"})
+                    revisions.extend(revs)
+                    ledger(pid, order, "examine-review", rt, "ok", harness="delivery-harness/ai_build.review",
+                           model=xt["model"], tokens_in=xt["tokens_in"], tokens_out=xt["tokens_out"],
+                           cost_usd=xt["cost"], note=f"{len(revs)} cases revised or dropped")
+                    results = ab.gate_cases(stage_dir, cases, policy, plan.get("money_unit", ""))
+                    rate = (sum(r["ok"] for r in results) / len(results)) if results else 0.0
+                    if rate > best[0] and not dry:
+                        best = (rate, code, results, dry)
+                    if rate >= min_pass and not dry:
+                        break
+                except Exception as e:
+                    store.log("review_failed", error=str(e)[:300])
+            feedback = ("Practice dry-run problems:\n" + "\n".join(dry) + "\n" if dry else "") + \
+                       ("Failing checks (rule and name only):\n" + ab.builder_feedback(results) if results else "")
+        if cases is None:
+            try:
+                cases, examiner_model = fut.result(timeout=420)
+            except Exception:
+                cases = []
+
+    safe = best is None or best[0] < min_pass or bool(best[3])
+    final_code = SAFE_RULES if safe else best[1]
+    (stage_dir / "rules.py").write_text(final_code)
+    results = best[2] if best else []
+    gate_rec = {"t": store.now_iso(), "product": pid, "version": version, "run_id": order.get("run_id"),
+                "template": "generic", "total": len(results), "passed": sum(r["ok"] for r in results),
+                "pass_rate": round(best[0], 3) if best else 0, "min_pass": min_pass,
+                "released": "safe_mode" if safe else "built", "dry_run_problems": best[3] if best else [],
+                "results": results}
+    store.append_jsonl(store.path("gate", f"{pid}.jsonl"), gate_rec)
+    mutation = None
+    if not safe and cases:
+        try:
+            mutation = ab.mutation_record(stage_dir, cases, policy, plan.get("money_unit", ""))
+        except Exception as e:
+            store.log("mutation_failed", error=str(e)[:300])
+    try:
+        checks_sha = checks_repo.save(pid, version, order.get("run_id"), cases or [], gate_rec, mutation,
+                                      examiner_model, revisions)
+    except Exception as e:
+        checks_sha = None; store.log("checks_save_failed", error=str(e)[:300])
+
+    plan_out = {k: v for k, v in plan.items()}
+    files = {"app.py": (TEMPLATES_GENERIC / "app.py").read_text(), "rules.py": final_code,
+             "policy.json": json.dumps(policy, indent=1), "plan.json": json.dumps(plan_out, indent=1)}
+    tb = time.time()
+    vdir, commit, info = builder.build(pid, version, mold, order, files=files, info={
+        "harness": "delivery-harness/ai_build", "model": tot["model"],
+        "note": f"{'SAFE MODE' if safe else 'built'}; gate {gate_rec['passed']}/{gate_rec['total']}; checks commit {checks_sha}"})
+    ledger(pid, order, "release-commit", tb, "ok", harness="git", commit=commit,
+           note=f"{info.get('issue')}; {'safe mode' if safe else 'built rules'}")
+    return vdir, commit, info
+
+
+TEMPLATES_GENERIC = Path(__file__).resolve().parent / "templates" / "generic"

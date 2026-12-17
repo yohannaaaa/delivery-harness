@@ -62,8 +62,14 @@ def _clean(result: dict) -> dict:
     return out
 
 
-def _delivery_record(request_id):
-    rec = store.read_json(store.path("deliveries", "by_id", f"{request_id}.json"))
+def _rec_path(product_id, request_id):
+    # request ids repeat across runs (TK-101 in every Halden run): key them by the product's run
+    safe = str(request_id).replace("/", "_")
+    return store.path("deliveries", "by_id", str(product_id), pipeline.run_of(product_id), f"{safe}.json")
+
+
+def _delivery_record(request_id, product_id=None):
+    rec = store.read_json(_rec_path(product_id, request_id))
     if rec and isinstance(rec.get("result"), dict):
         rec["result"] = _clean(rec["result"])
     return rec
@@ -71,22 +77,23 @@ def _delivery_record(request_id):
 
 def deliver(args: dict, internal: bool = False) -> dict:
     rid = args["request_id"]
+    pid = args.get("product_id")
+    key = f"{pid}|{rid}"
     # same request_id twice -> the first result, nothing changes
     with _inflight_lock:
-        done = _delivery_record(rid)
+        done = _delivery_record(rid, pid)
         if done:
             store.log("deliver_repeat", request_id=rid)
             return done["result"]
-        ev = _inflight.get(rid)
+        ev = _inflight.get(key)
         first = ev is None
         if first:
-            ev = _inflight[rid] = threading.Event()
+            ev = _inflight[key] = threading.Event()
     if not first:
         ev.wait(DELIVER_TIMEOUT)
-        done = _delivery_record(rid)
+        done = _delivery_record(rid, pid)
         return done["result"] if done else {"request_id": rid, "status": "deferred", "summary": "still in progress"}
     t0 = time.time()
-    pid = args.get("product_id")
     version = deploy.live_version(pid)  # read once: a switch mid-request cannot drop it
     try:
         if not version:
@@ -104,19 +111,28 @@ def deliver(args: dict, internal: bool = False) -> dict:
            "virtual_now": args.get("virtual_now"), "served_by_version": version,
            "status": result["status"], "seconds": round(time.time() - t0, 3),
            "summary": result["summary"], "result": result}
-    store.write_json(store.path("deliveries", "by_id", f"{rid}.json"), rec)
+    rec["run_id"] = pipeline.run_of(pid)
+    store.write_json(_rec_path(pid, rid), rec)
     store.append_jsonl(store.path("deliveries", f"{pid}{'-webhooks' if internal else ''}.jsonl"),
                        {k: v for k, v in rec.items() if k != "result"})
     with _inflight_lock:
-        _inflight.pop(rid, None)
+        _inflight.pop(key, None)
     ev.set()
     return result
 
 
 def describe(_args=None) -> dict:
+    from . import models
+    ms = []
+    if models.sandbox() and models._gateway_models is None:
+        ms = ["sandbox model gateway (chosen at first build)"]
+    for role in (() if ms else ("builder", "examiner", "discovery")):
+        for prov, m in models.routes(role):
+            if f"{prov}:{m}" not in ms:
+                ms.append(f"{prov}:{m}")
     return {"contract_version": "1", "name": NAME, "version": VERSION, "repo_url": REPO_URL,
-            "harnesses": ["python-template", "pi-coding-agent"],
-            "models": ["gemini-3.5-flash-lite", "nvidia/nemotron-3.5-lightning:free"]}
+            "harnesses": ["delivery-harness/ai_build (plan, implement, examine, gate)", "refund-desk template"],
+            "models": ms[:10]}
 
 
 DISPATCH = {
@@ -230,7 +246,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(raw or b"{}")
             out = {}
             for rid in body.get("request_ids", []):
-                old = _delivery_record(rid) or {}
+                old = _delivery_record(rid, body["product_id"]) or {}
                 out[rid] = deliver({"product_id": body["product_id"], "request_id": f"replay:{rid}",
                                     "kind": old.get("kind", "ticket.created"), "virtual_now": old.get("virtual_now"),
                                     "payload": {"ticket_id": rid}}, internal=True)
