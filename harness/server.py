@@ -51,7 +51,12 @@ TOOLS = [
 # ---- deliver: traffic channel ---------------------------------------------------
 _inflight: dict[str, threading.Event] = {}
 _inflight_lock = threading.Lock()
-DELIVER_TIMEOUT = float(os.environ.get("DELIVER_TIMEOUT", "100"))
+DELIVER_TIMEOUT = float(os.environ.get("DELIVER_TIMEOUT", "50"))   # contract default deadline is 60 s
+
+
+def killed() -> bool:
+    """Kill switch: while data/KILL exists, no app acts and no order is built."""
+    return (store.DATA / "KILL").exists()
 
 
 def _clean(result: dict) -> dict:
@@ -94,7 +99,15 @@ def deliver(args: dict, internal: bool = False) -> dict:
         done = _delivery_record(rid, pid)
         return done["result"] if done else {"request_id": rid, "status": "deferred", "summary": "still in progress"}
     t0 = time.time()
-    version = deploy.live_version(pid)  # read once: a switch mid-request cannot drop it
+    version = deploy.live_version(pid)
+    if killed() and not internal:
+        result = _clean({"request_id": rid, "status": "deferred", "served_by_version": version,
+                         "summary": "held: the harness kill switch is on; nothing was done"})
+        with _inflight_lock:
+            _inflight.pop(key, None)
+        ev.set()
+        store.log("deliver_killed", request_id=rid)
+        return result  # read once: a switch mid-request cannot drop it
     try:
         if not version:
             out = {"status": "rejected", "summary": f"no live version of {pid}"}
@@ -252,6 +265,20 @@ class Handler(BaseHTTPRequestHandler):
                                     "payload": {"ticket_id": rid}}, internal=True)
                 store.log("replayed", request_id=rid, result=out[rid])
             return self._send(200, out)
+        if self.path.startswith("/admin/rerun") and self.client_address[0] in ("127.0.0.1", "::1"):
+            oid = json.loads(raw or b"{}")["order_id"]
+            out = pipeline.rerun(oid)
+            store.log("rerun_started", order_id=oid, result=out)
+            return self._send(200, {"rerun": out})
+        if self.path.startswith("/admin/kill") and self.client_address[0] in ("127.0.0.1", "::1"):
+            on = json.loads(raw or b"{}").get("on", True)
+            f = store.DATA / "KILL"
+            if on:
+                f.write_text(store.now_iso())
+            elif f.exists():
+                f.unlink()
+            store.log("kill_switch", on=bool(on))
+            return self._send(200, {"kill_switch": bool(on)})
         if self.path.startswith("/admin/retry") and self.client_address[0] in ("127.0.0.1", "::1"):
             body = json.loads(raw or b"{}")
             v = pipeline.retry_change(body["order_id"])
@@ -426,6 +453,7 @@ def main():
               public_url=config.get("HARNESS_PUBLIC_URL", ""))
     _load_wids()
     deploy.restore()
+    pipeline.resume_pending()
     if config.get("SIMHOURS_RELAY_KEY"):
         from . import relay
         relay.start()

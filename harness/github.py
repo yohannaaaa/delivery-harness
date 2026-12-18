@@ -27,6 +27,8 @@ _token = {"value": None, "exp": 0}
 
 
 def enabled() -> bool:
+    if config.get("NO_GITHUB") == "1":      # test runs: never touch the real repositories
+        return False
     return bool(config.get("GITHUB_APP_ID") and config.get("GITHUB_ORG")
                 and os.path.exists(os.path.expanduser(config.get("GITHUB_APP_KEY_FILE", "~/.secrets/github-app.pem"))))
 

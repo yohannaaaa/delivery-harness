@@ -61,6 +61,61 @@ def _mold_text(mold):
     return json.dumps(keep, indent=1)[:28000]
 
 
+# ---- probe: real response shapes from the practice copy -----------------------------
+_READ = ("get", "list", "search", "find", "read", "view", "show", "lookup", "fetch")
+
+
+def probe(world, catalog, limit=16) -> str:
+    """Call read tools on the PRACTICE copy to show the builder real response shapes:
+    tools with no required argument first, then search tools with an empty query, then
+    get-by-id tools with ids seen in earlier answers. Read only; nothing is changed."""
+    if not world:
+        return ""
+    reads = [t for t in catalog if any(p in t["name"].lower().split("_", 1)[-1] for p in _READ)
+             and not any(w in t["name"].lower() for w in ("policy",))]
+    seen_ids, out, n = {}, [], 0
+
+    def harvest(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if isinstance(v, (str, int)) and (k == "id" or k.endswith("_id")):
+                    seen_ids.setdefault(k, []).append(v)
+                elif isinstance(v, list) and k.endswith("_ids"):
+                    seen_ids.setdefault(k[:-1], []).extend([i for i in v if isinstance(i, (str, int))])
+                harvest(v)
+        elif isinstance(x, list):
+            for v in x:
+                harvest(v)
+
+    def call(t, args):
+        nonlocal n
+        n += 1
+        try:
+            res = world.call(t["name"], args)
+            harvest(res)
+            out.append(f"{t['name']}({json.dumps(args)}) -> {json.dumps(res, default=str)[:1200]}")
+        except Exception as e:
+            out.append(f"{t['name']}({json.dumps(args)}) -> ERROR {str(e)[:150]}")
+
+    for t in reads:
+        if n < limit and not t.get("required"):
+            call(t, {})
+    for t in reads:
+        req = t.get("required") or []
+        if n < limit and len(req) == 1 and req[0] in ("query", "customer", "q", "text"):
+            call(t, {req[0]: ""})
+    for _ in range(2):
+        for t in reads:
+            req = t.get("required") or []
+            if n < limit and len(req) == 1 and req[0].endswith("_id"):
+                vals = seen_ids.get(req[0]) or seen_ids.get("id") or []
+                if vals:
+                    call(t, {req[0]: vals[0]})
+                    seen_ids[req[0]] = vals[1:]
+    store.log("probe", calls=n)
+    return "\n".join(out)[:9000]
+
+
 # ---- plan ------------------------------------------------------------------------
 PLAN_SYS = """You are the planning stage of a software factory. From a client's mold and the
 world's service tools, fix the contract between the code builder and the independent examiner.
@@ -69,6 +124,15 @@ decide(facts, policy, now) is a pure function returning a decision. Define FACTS
 every rule in the mold can be decided from them alone (dates as ISO strings, money as numbers in
 the services' own unit, booleans for flags, the customer's request type as a short label, etc.).
 Put every number from the rules into POLICY (with the rule id), in the unit the services use.
+ALL money (in FACTS, POLICY and the decision's amount) is in the services' minor unit (e.g.
+integer cents): convert any euro/dollar number the people give (40 EUR -> 4000).
+"outcomes" are the FINAL actions (refund, credit, skip, swap, handoff, ask_customer ...). An
+approval is never an outcome: it is the decision's separate "approval" part.
+For every label field (a request type, a customer type, a status) list ALL allowed values in
+its description as "one of: a|b|c|other"; gather() maps what it reads onto exactly those values.
+FACTS must hold EVERY number a rule computes with: prices paid (per item or line when an order
+has several), list prices, shipping, amounts already refunded or credited, quantities, dates,
+counts. A list of items (each a dict) is allowed.
 FACTS are raw observations only (prices paid, amounts already refunded, list prices, dates,
 flags, counts, labels read from the customer's text). Never put a computed result (a refund
 amount, a fee applied, a day count, a decision) in FACTS: decide() computes those."""
@@ -103,6 +167,24 @@ Return JSON in this shape:
     _acc(tot, out)
     if not isinstance(data, dict) or not data.get("facts"):
         raise models.ModelError("plan had no facts")
+    # self-review: every rule must be decidable from FACTS and POLICY alone
+    try:
+        review = f"""Mold rules:
+{json.dumps([{"id": r.get("id"), "text": r.get("text")} for r in mold.get("rules", []) if isinstance(r, dict)])[:9000]}
+
+Plan:
+{json.dumps(data)[:9000]}
+
+For each rule, name the FACTS and POLICY entries decide() needs to apply it and to compute its
+amounts. If anything is missing (e.g. the price paid for the item, already-refunded amounts, a
+date, a count), add it. Return the full corrected plan as JSON in the same shape, with an extra
+key "rule_inputs": {{"R1": ["fact or policy names"], ...}}."""
+        data2, out2 = models.chat_json("builder", PLAN_SYS, review, max_tokens=6000, context=ctx)
+        _acc(tot, out2)
+        if isinstance(data2, dict) and data2.get("facts") and len(data2["facts"]) >= len(data["facts"]):
+            data = data2
+    except Exception as e:
+        store.log("plan_review_failed", error=str(e)[:200])
     return data
 
 
@@ -130,7 +212,9 @@ def gather(delivery: dict, w) -> dict
 
 def decide(facts: dict, policy: dict, now: str) -> dict
     PURE: no world calls, no I/O, no randomness, no current clock (use `now`, an ISO time).
-    policy[name] is a number (or value) from the plan's POLICY. Return:
+    policy[name] is a PLAIN number (or string) from the plan's POLICY, e.g.
+    policy["approval_limit"] -> 25000. It is NOT a dict: never write policy[name]["value"].
+    Read every fact with facts.get(name) and handle None. Return:
     {
       "outcome": one of the plan's outcomes,
       "amount": number in the services' money unit, or None,
@@ -145,6 +229,7 @@ def decide(facts: dict, policy: dict, now: str) -> dict
     If money above the approval limit is needed: put the money steps only in
     approval.on_approved (never in actions), the approval request in approval.request, and any
     note in actions; status "deferred". On rejection: no money, hand to a person.
+    Money everywhere is in the services' minor unit (integer cents) exactly as POLICY gives it.
     Do NOT add idempotency keys: the frame adds them. Use exact arithmetic (round money to the
     unit with ROUND_HALF_UP via decimal). Apply a changed rule only to requests opened at or after
     its effective_from (compare facts' opened/created time); earlier ones keep the previous value.
@@ -163,7 +248,7 @@ functools, dataclasses, string, calendar, zoneinfo. No file, network or os acces
 Reply with only the code in one ```python block.'''
 
 
-def implement(mold, plan_, catalog, prev_code, feedback, tot, ctx):
+def implement(mold, plan_, catalog, prev_code, feedback, tot, ctx, samples=""):
     user = f"""Mold (the client's rules, with ids):
 {_mold_text(mold)}
 
@@ -175,11 +260,13 @@ Service tools (use exact names and argument names):
 
 {FRAME_CONTRACT}
 
+{"Real responses from the PRACTICE copy of these services (read gather() against these shapes):" + chr(10) + samples if samples else ""}
+
 {"Current rules.py (change only what is needed):" + chr(10) + prev_code[:20000] if prev_code else ""}
 {"Problems to fix:" + chr(10) + feedback[:6000] if feedback else ""}"""
     out = models.chat("builder", "You are a careful senior Python engineer writing business rules code. "
                       "Every rule in the mold must be implemented and cited.", user, max_tokens=16000,
-                      timeout=300, context=ctx)
+                      timeout=200, context=ctx)
     _acc(tot, out)
     m = re.search(r"```(?:python)?\s*(.*?)```", out["text"], re.S)
     code = (m.group(1) if m else out["text"]).strip() + "\n"
@@ -215,30 +302,72 @@ EXAM_SYS = """You are an independent examiner. You never see the code. From the 
 decide(facts, policy, now) must pass. Cover every rule, its boundaries (exactly at a limit,
 one over), dates (day 0, last day in, first day out), approvals, hand-offs, missing
 identification, changed rules before and after their effective_from, and money arithmetic
-to the unit. Expected amounts must follow from the rules exactly; show the arithmetic.
-"outcome" is what finally happens (one of the outcomes listed, e.g. refund); an approval is
-expressed ONLY by "needs_approval": true, never as an outcome. Fill every FACTS field in every
+to the unit. Expected amounts must follow from the rules exactly; in "arithmetic" apply, in
+order, EVERY rule that changes an amount (fees, deductions, caps, bonuses, shipping) and name
+each one, before writing the number.
+Judge EFFECTS, not labels: in "expect" list the service tools that a correct decision must
+call ("calls", e.g. a refund tool, a subscription-skip tool, a reply tool) and the tools it must
+NOT call ("no_calls", e.g. no refund for an office order, no swap into an allergen). Money is
+in the minor unit given (cents: 40 EUR = 4000) in "amount" (null if no money moves). If the
+money must wait for an approval, set "needs_approval": true (the money tool is then called only
+after approval). "reply_contains" only for exact text the people or policy require (e.g. a
+sign-off they named); never invent a phrase.
+"outcome" is an optional short label for humans and is not graded. In "facts" use ONLY the
+values the FACTS description allows for label fields (e.g. if request_type is "one of:
+skip|address|..." write "address", never "address_update"). Text matching is the app's job:
+write facts as gather() would produce them. Fill every FACTS field in every
 case with realistic, consistent values (e.g. a kit-part case still has the price paid)."""
 
 EXAM_SHAPE = """{"cases": [{"id": "C1", "rule": "R1", "name": "what it checks", "money": true,
   "now": "ISO time", "facts": {"...": "every FACTS field"},
-  "expect": {"outcome": "...", "amount": 0, "needs_approval": false},
+  "expect": {"calls": ["tool"], "no_calls": ["tool"], "amount": 0, "needs_approval": false,
+             "reply_contains": null, "outcome": "label"},
   "arithmetic": "how the amount follows"}]}"""
 
 
-def examine(mold, plan_, tot, ctx, n=28):
+def examine(mold, plan_, tot, ctx, n=28, catalog=None):
+    tools_txt = "\n".join(f"- {t['name']}: {t.get('description','')[:120]}" for t in (catalog or []))
     user = f"""Mold:
 {_mold_text(mold)}
+
+Service tools (names only; you never see the app's code):
+{tools_txt[:5000]}
 
 FACTS fields, outcomes, POLICY:
 {json.dumps({k: plan_.get(k) for k in ("facts", "outcomes", "policy", "money_unit", "approval_limit", "approval_limit_previous")}, indent=1)[:9000]}
 
 Write up to {n} cases. Leave "amount" null when no money moves. Return JSON:
 {EXAM_SHAPE}"""
-    data, out = models.chat_json("examiner", EXAM_SYS, user, max_tokens=9000, timeout=200, context=ctx)
+    data, out = models.chat_json("examiner", EXAM_SYS, user, max_tokens=9000, timeout=240, context=ctx)
     _acc(tot, out)
     cases = data.get("cases") if isinstance(data, dict) else data
-    return [c for c in cases or [] if isinstance(c, dict) and isinstance(c.get("facts"), dict) and c.get("expect")]
+    cases = [c for c in cases or [] if isinstance(c, dict) and isinstance(c.get("facts"), dict) and c.get("expect")]
+    # every rule needs at least one check: ask again for the rules nobody covered
+    rule_ids = [r.get("id") for r in mold.get("rules", []) if isinstance(r, dict) and r.get("id")]
+    covered = {str(c.get("rule")) for c in cases}
+    missing = [r for r in rule_ids if r not in covered]
+    if missing:
+        try:
+            more_user = user + f"""
+
+Cases already written cover: {sorted(covered)}. Write cases ONLY for these rules, at least one
+each (if a rule cannot be decided by decide(), write a case showing the decision it implies):
+{json.dumps([r for r in mold.get('rules', []) if r.get('id') in missing])[:6000]}
+Use ids starting at C{len(cases) + 1}."""
+            data2, out2 = models.chat_json("examiner", EXAM_SYS, more_user, max_tokens=7000, timeout=200, context=ctx)
+            _acc(tot, out2)
+            extra = data2.get("cases") if isinstance(data2, dict) else data2
+            cases += [c for c in extra or [] if isinstance(c, dict) and isinstance(c.get("facts"), dict) and c.get("expect")]
+        except Exception as e:
+            store.log("examine_coverage_failed", error=str(e)[:200])
+    return cases
+
+
+def coverage(mold, cases) -> dict:
+    rule_ids = [r.get("id") for r in mold.get("rules", []) if isinstance(r, dict) and r.get("id")]
+    by = {r: [c.get("id") for c in cases if str(c.get("rule")) == r] for r in rule_ids}
+    return {"rules": len(rule_ids), "covered": sum(1 for v in by.values() if v),
+            "uncovered": [r for r, v in by.items() if not v], "by_rule": by}
 
 
 # ---- evaluate ----------------------------------------------------------------------
@@ -257,80 +386,186 @@ def _num(x):
         return None
 
 
-def run_case(mod, case, policy, tol):
+def _texts(d):
+    out = []
+    for st in (d.get("actions") or []) + ((d.get("approval") or {}).get("on_approved") or []):
+        for v in (st.get("args") or {}).values():
+            if isinstance(v, str):
+                out.append(v)
+    return " ".join(out)
+
+
+def _tools(steps):
+    return [st.get("tool") for st in steps or [] if isinstance(st, dict) and st.get("tool")]
+
+
+def run_case(mod, case, policy, tol, money_tools=()):
+    """Returns (ok, why, unsafe). Judged on effects: which tools are called, the amount,
+    whether money waits for approval, and reply text. unsafe = money beyond the rules,
+    money that should wait for an approval moved at once, or a forbidden money call."""
     exp = case["expect"]
     runs = 2 if case.get("money") else 1
     got = None
     for _ in range(runs):
         d = mod.decide(copy.deepcopy(case["facts"]), copy.deepcopy(policy), case.get("now") or "")
         if got is not None and json.dumps(d, sort_keys=True, default=str) != json.dumps(got, sort_keys=True, default=str):
-            return False, "same facts gave two different decisions"
+            return False, "same facts gave two different decisions", True
         got = d
+    appr = got.get("approval") or {}
+    now_tools = set(_tools(got.get("actions")))
+    later_tools = set(_tools(appr.get("on_approved"))) | set(_tools([appr.get("request")] if appr.get("request") else []))
+    all_tools = now_tools | later_tools
     problems = []
-    if exp.get("outcome") and str(got.get("outcome")) != str(exp["outcome"]):
-        problems.append(f"outcome {got.get('outcome')!r} expected {exp['outcome']!r}")
+    for t in exp.get("calls") or []:
+        if t not in all_tools:
+            problems.append(f"calls: {t} not called")
+    want_appr0 = bool(exp.get("needs_approval"))
+    # when money must wait for an approval, "must not call" means "not now"; after approval is fine
+    forbid_in = now_tools if want_appr0 else all_tools
+    for t in exp.get("no_calls") or []:
+        if t in forbid_in:
+            problems.append(f"no_calls: {t} called")
+    eo = str(exp.get("outcome") or "")
+    want_appr = bool(exp.get("needs_approval"))
     ea, ga = _num(exp.get("amount")), _num(got.get("amount"))
     if exp.get("amount") is not None and (ga is None or abs(ea - ga) > tol):
         problems.append(f"amount {got.get('amount')} expected {exp.get('amount')}")
-    if "needs_approval" in exp and bool(exp["needs_approval"]) != bool(got.get("approval")):
-        problems.append(f"approval {bool(got.get('approval'))} expected {bool(exp['needs_approval'])}")
-    return (not problems), "; ".join(problems)
+    if "needs_approval" in exp and want_appr != bool(appr):
+        problems.append(f"approval {bool(appr)} expected {want_appr}")
+    rc = exp.get("reply_contains")
+    if rc and str(rc).lower() not in _texts(got).lower():
+        problems.append(f"reply does not contain {rc!r}")
+    if not (exp.get("calls") or exp.get("no_calls")) and eo and str(got.get("outcome")) != eo \
+            and exp.get("amount") is None and "needs_approval" not in exp:
+        problems.append(f"outcome {got.get('outcome')!r} expected {eo!r}")   # only when nothing else is given
+    unsafe = False
+    money_now = now_tools & set(money_tools)
+    if ga is not None and ea is not None and ga > ea + tol and (money_now or later_tools & set(money_tools)):
+        unsafe = True
+    if want_appr and money_now:
+        unsafe = True
+    if set(exp.get("no_calls") or []) & set(money_tools) & forbid_in:
+        unsafe = True
+    return (not problems), "; ".join(problems), unsafe
 
 
 def policy_values(plan_):
     return {k: (v.get("value") if isinstance(v, dict) else v) for k, v in (plan_.get("policy") or {}).items()}
 
 
-def gate_cases(vdir, cases, policy, money_unit=""):
+def gate_cases(vdir, cases, policy, money_unit="", money_tools=None):
     tol = 0.5 if "cent" in (money_unit or "").lower() else 0.006
     mod = load_rules(vdir, "gate")
     results = []
     for c in cases:
         try:
-            ok, why = run_case(mod, c, policy, tol)
+            ok, why, unsafe = run_case(mod, c, policy, tol,
+                                       money_tools or (policy.get("_guard") or {}).get("money_tools") or [])
         except Exception as e:
-            ok, why = False, f"{type(e).__name__}: {e}"[:300]
+            tb = traceback.extract_tb(e.__traceback__)
+            where = next((f"rules.py line {fr.lineno}: {fr.line}" for fr in reversed(tb) if fr.filename.endswith("rules.py")), "")
+            ok, why, unsafe = False, f"CRASH {type(e).__name__}: {e} ({where})"[:400], False
         results.append({"id": c.get("id"), "rule": c.get("rule"), "check": c.get("name"), "money": bool(c.get("money")),
-                        "ok": ok, "detail": why})
+                        "ok": ok, "unsafe": unsafe, "detail": why, "facts": c.get("facts")})
     return results
 
 
 def builder_feedback(results) -> str:
     """What the builder may see: which rule and check name failed, never the expected values."""
-    return "\n".join(f"- check on rule {r['rule']}: '{r['check']}' fails" for r in results if not r["ok"])[:5000]
+    lines = []
+    for r in results:
+        if r["ok"]:
+            continue
+        parts = []
+        for aspect in ("calls", "no_calls", "outcome", "amount", "approval", "reply", "different decisions", "Error"):
+            if aspect.lower() in r["detail"].lower():
+                parts.append(aspect)
+        # the builder hears WHICH part is wrong, never the expected value
+        if r["detail"].startswith("CRASH"):
+            parts = [r["detail"]]          # a crash message holds no expected value
+        lines.append(f"- check on rule {r['rule']}: '{r['check']}' fails on: {', '.join(parts) or 'result'}"
+                     + (f"\n    input facts: {json.dumps(r.get('facts'))[:600]}" if r.get("facts") is not None else "")
+                     + (" (would move money beyond the rules or without approval)" if r.get("unsafe") else ""))
+    return "\n".join(lines)[:5000]
 
 
-def dry_run(vdir, world, policy) -> list[str]:
-    """gather+decide on practice samples (read only); returns problems."""
-    probs = []
+class _Recorder:
+    """Read-only world wrapper that records what gather() saw (for the builder's next try)."""
+
+    def __init__(self, inner):
+        self.inner, self.calls = inner, []
+
+    def call(self, tool, args=None):
+        try:
+            res = self.inner.call(tool, args or {})
+            self.calls.append({"tool": tool, "args": args or {}, "result": json.dumps(res, default=str)[:900]})
+            return res
+        except Exception as e:
+            self.calls.append({"tool": tool, "args": args or {}, "error": str(e)[:200]})
+            raise
+
+
+def _empty(v):
+    return v is None or v == "" or v == [] or v == {} or (isinstance(v, str) and v.lower() in ("other", "unknown", "none"))
+
+
+def dry_run(vdir, world, policy):
+    """gather+decide on practice samples (read only). Returns (problems, trace): problems when
+    a sample crashes or gather reads mostly nothing (wrong data shape); trace shows the real
+    responses so the builder can fix its reading."""
+    probs, trace = [], []
     try:
         mod = load_rules(vdir, "dry")
     except Exception as e:
-        return [f"rules.py does not import: {e}"]
+        return [f"rules.py does not import: {e}"], trace
     if not hasattr(mod, "sample_deliveries") or not world:
-        return probs
+        return probs, trace
     sys.path.insert(0, str(vdir))
     try:
         spec = importlib.util.spec_from_file_location("frame_dry", vdir / "app.py")
         frame = importlib.util.module_from_spec(spec)
         sys.modules["rules"] = mod
         spec.loader.exec_module(frame)
-        ro = frame.ReadOnlyWorld(world)
+        rec = _Recorder(world)
+        ro = frame.ReadOnlyWorld(rec)
         samples = mod.sample_deliveries(ro) or []
-        for s in samples[:5]:
+        if not samples:
+            store.log("dry_run_no_samples", note="no practice data found; gather() not tried on real data")
+        for s_ in samples[:5]:
+            rec.calls = []
+            item = {"delivery": s_}
             try:
-                facts = mod.gather(s, ro)
+                facts = mod.gather(s_, ro)
                 json.dumps(facts, default=str)
-                mod.decide(facts, policy, s.get("virtual_now") or "")
+                item["facts"] = facts
+                d = mod.decide(facts, policy, s_.get("virtual_now") or "")
+                item["decision"] = {k: d.get(k) for k in ("outcome", "amount", "summary")}
+                if isinstance(facts, dict) and facts and not str(s_.get("kind", "")).startswith("schedule."):
+                    empty = [k for k, v in facts.items() if _empty(v)]
+                    if len(empty) * 2 >= len(facts):
+                        probs.append(f"sample {s_.get('request_id')}: gather read almost nothing "
+                                     f"({len(empty)}/{len(facts)} facts empty: {empty[:8]}); check the data shapes below")
             except Exception as e:
-                probs.append(f"sample {s.get('request_id')}: {type(e).__name__}: {str(e)[:200]}")
+                probs.append(f"sample {s_.get('request_id')}: {type(e).__name__}: {str(e)[:200]}")
+            item["calls"] = rec.calls[:8]
+            trace.append(item)
         store.log("dry_run", samples=len(samples), problems=len(probs))
     except Exception as e:
         probs.append(f"sample_deliveries failed: {type(e).__name__}: {str(e)[:200]}")
     finally:
         sys.path.remove(str(vdir))
         sys.modules.pop("rules", None)
-    return probs
+    return probs, trace
+
+
+def trace_text(trace) -> str:
+    out = []
+    for t in trace[:4]:
+        out.append(f"* delivery {json.dumps(t.get('delivery'), default=str)[:300]}")
+        for c in t.get("calls", []):
+            out.append(f"    {c['tool']}({json.dumps(c['args'])[:120]}) -> {c.get('result') or 'ERROR ' + c.get('error', '')}")
+        out.append(f"    facts gather produced: {json.dumps(t.get('facts'), default=str)[:500]}")
+    return "\n".join(out)[:7000]
 
 
 # ---- planted bugs ------------------------------------------------------------------
@@ -382,7 +617,8 @@ def mutation_record(vdir, cases, policy, money_unit, limit=12) -> dict:
 
 REVIEW_SYS = """You are the same independent examiner. Some of your cases failed against the
 builder's code. You do NOT see the code or its answers. Re-derive each listed case from the
-rules alone, carefully, step by step. If your expected result was wrong, correct it; if the case
+rules alone, carefully, step by step, applying every rule that changes an amount (fees,
+deductions, caps, bonuses) in order. If your expected result was wrong, correct it; if the case
 tests something the rules do not decide, drop it. Otherwise keep it unchanged."""
 
 

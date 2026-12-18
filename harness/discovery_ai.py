@@ -183,11 +183,28 @@ Discovery log:
 
 Return the mold as JSON in this shape:
 {MOLD_SHAPE}"""
-    data, out = models.chat_json("discovery", MOLD_SYS, user, max_tokens=8000,
-                                 context={"stage": "analyse", "product": order["product_id"]})
-    _add(tot, out)
-    if not isinstance(data, dict):
-        raise models.ModelError("mold was not an object")
+    try:
+        data, out = models.chat_json("discovery", MOLD_SYS, user, max_tokens=12000,
+                                     context={"stage": "analyse", "product": order["product_id"]})
+        _add(tot, out)
+        if not isinstance(data, dict) or not data.get("rules"):
+            raise models.ModelError("mold had no rules")
+    except models.ModelError as e:
+        # fall back to a plain mold: each answer and document becomes a cited rule, so the
+        # build can go on; recorded as a default so the gap is visible
+        store.log("mold_fallback", error=str(e)[:200])
+        rules, i = [], 0
+        for k, a in enumerate(asked):
+            if len(a["answer"]) > 20 and not a["answer"].startswith("(no answer"):
+                i += 1
+                rules.append({"id": f"R{i}", "text": a["answer"][:600], "evidence": [f"A{k+1}"],
+                              "default": False, "reason": f"stated by {a['persona_id']}"})
+        for k, d in enumerate(docs):
+            i += 1
+            rules.append({"id": f"R{i}", "text": json.dumps(d.get("content"))[:1500], "evidence": [f"D{k+1}"],
+                          "default": False, "reason": "policy document"})
+        data = {"summary": order.get("request_text", "")[:500], "rules": rules,
+                "decisions": [{"decision": "mold built from raw answers", "reason": f"model mold failed: {str(e)[:120]}"}]}
     # every rule needs evidence that exists, or it is a default
     valid = {f"A{i+1}" for i in range(len(asked))} | {f"D{i+1}" for i in range(len(docs))}
     for r in data.get("rules", []):

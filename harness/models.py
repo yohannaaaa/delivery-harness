@@ -29,19 +29,22 @@ from . import store
 PROVIDERS = {
     "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+    "groq": ("https://api.groq.com/openai/v1", "GROQ_API_KEY"),
 }
 
 DEFAULT_ROUTES = {
     # The builder and the examiner never share a model (the two lists are disjoint).
-    # Free tiers get busy (503/429), so each role has fall-backs and chat() waits and
-    # retries the whole list for up to MODEL_PATIENCE_S before giving up.
-    "builder": "gemini:gemini-2.5-flash,gemini:gemini-3.5-flash-lite,gemini:gemini-3.7-flash,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
-    "examiner": "gemini:gemini-3.1-flash-lite,gemini:gemini-3.5-flash,openrouter:google/gemma-4-31b-it:free,openrouter:z-ai/glm-5.3:free",
-    "discovery": "gemini:gemini-2.5-flash,gemini:gemini-3.5-flash-lite,gemini:gemini-3.7-flash,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+    # Examiner first on OpenAI gpt-oss-120b via Groq (fast, strong at arithmetic); builder first
+    # on Gemini 2.5 Flash. Free tiers get busy (503/429), so each role has fall-backs across
+    # three providers, and chat() waits and retries the list for up to MODEL_PATIENCE_S.
+    "builder": "gemini:gemini-2.5-flash,groq:qwen/qwen3.8-27b,gemini:gemini-3.5-flash-lite,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+    "examiner": "groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash,gemini:gemini-3.1-flash-lite,openrouter:google/gemma-4-31b-it:free",
+    "discovery": "gemini:gemini-2.5-flash,groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash-lite,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
 }
 
 _spent_lock = threading.Lock()
 _spent_usd = 0.0
+_calls = 0          # per process; MAX_MODEL_CALLS is the run's call budget
 
 
 class ModelError(Exception):
@@ -87,7 +90,7 @@ def _sandbox_auto(role: str) -> str:
             try:
                 hdr = {"Authorization": f"Bearer {key}"} if style == "openai" else {"x-api-key": key, "anthropic-version": "2023-06-01"}
                 url = base + ("/models" if style == "openai" else "/v1/models")
-                req = urllib.request.Request(url, headers=hdr)
+                req = urllib.request.Request(url, headers={**hdr, "User-Agent": "delivery-harness/0.2"})
                 with urllib.request.urlopen(req, timeout=20) as r:
                     ids = [m.get("id") for m in json.loads(r.read()).get("data", []) if m.get("id")]
                 _gateway_models += [(prov, i) for i in ids]
@@ -119,13 +122,13 @@ def _endpoint(provider: str) -> tuple[str, str, str]:
 
 def _post(url: str, body: dict, headers: dict, timeout: float) -> dict:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", **headers})
+                                 headers={"Content-Type": "application/json", "User-Agent": "delivery-harness/0.2", **headers})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read() or b"{}")
 
 
 def _budget_left() -> float | None:
-    b = config.get("SIMHOURS_BUDGET_USD")
+    b = config.get("SIMHOURS_BUDGET_USD") or config.get("RUN_BUDGET_USD")
     if not b:
         return None
     try:
@@ -155,7 +158,13 @@ def chat(role: str, system: str, user: str, **kw) -> dict:
 def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max_tokens: int = 4000,
                temperature: float = 0.2, timeout: float = 120, context: dict | None = None) -> dict:
     """Ask the role's model once down its route list."""
-    global _spent_usd
+    global _spent_usd, _calls
+    if (store.DATA / "KILL").exists():
+        raise ModelError("kill switch is on")
+    with _spent_lock:
+        _calls += 1
+        if _calls > int(config.get("MAX_MODEL_CALLS", "600")):
+            raise ModelError("budget exhausted: MAX_MODEL_CALLS reached")
     left = _budget_left()
     if left is not None and left <= 0.01:
         raise ModelError("budget exhausted (SIMHOURS_BUDGET_USD)")
@@ -179,7 +188,10 @@ def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max
                     u = res.get("usage", {})
                     tin, tout, cost = u.get("input_tokens", 0), u.get("output_tokens", 0), None
                 else:
-                    body = {"model": model, "temperature": temperature, "max_tokens": max_tokens,
+                    # Gemini 2.5+ counts its hidden thinking inside max_tokens: give it room
+                    mt = min(max_tokens * 3, 60000) if provider == "gemini" else (
+                        min(max_tokens * 2, 32000) if provider == "groq" else max_tokens)
+                    body = {"model": model, "temperature": temperature, "max_tokens": mt,
                             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
                     if json_out and provider != "openrouter":
                         body["response_format"] = {"type": "json_object"}
@@ -193,7 +205,7 @@ def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max
                 secs = round(time.time() - t0, 2)
                 if not text.strip():
                     raise ModelError("empty answer")
-                cost = float(cost) if cost is not None else (0.0 if provider in ("gemini",) or model.endswith(":free") else None)
+                cost = float(cost) if cost is not None else (0.0 if provider in ("gemini", "groq") or model.endswith(":free") else None)
                 if cost:
                     with _spent_lock:
                         _spent_usd += cost
@@ -242,8 +254,28 @@ def parse_json(text: str):
 
 
 def chat_json(role: str, system: str, user: str, **kw):
-    out = chat(role, system + "\nAnswer with JSON only, no prose.", user, json_out=True, **kw)
-    return parse_json(out["text"]), out
+    """Ask for JSON; if the answer is not valid JSON (cut off or malformed), ask again (up
+    to 3 times) with more room and a reminder. Token counts of every try are summed."""
+    sys_j = system + "\nAnswer with valid, complete JSON only, no prose. Keep texts short."
+    tin = tout = 0
+    cost = 0.0
+    last = None
+    for attempt in range(3):
+        out = chat(role, sys_j, user if attempt == 0 else
+                   user + "\n\nYour previous answer was not valid JSON (it may have been cut off). "
+                          "Answer again with shorter texts and complete, valid JSON.", json_out=True, **kw)
+        tin += out.get("tokens_in") or 0
+        tout += out.get("tokens_out") or 0
+        cost += out.get("cost_usd") or 0.0
+        try:
+            data = parse_json(out["text"])
+            out.update({"tokens_in": tin, "tokens_out": tout, "cost_usd": cost})
+            return data, out
+        except ModelError as e:
+            last = e
+            store.log("json_retry", role=role, attempt=attempt + 1, error=str(e)[:150])
+            kw["max_tokens"] = int(kw.get("max_tokens", 4000) * 1.5)
+    raise last
 
 
 def spent_usd() -> float:

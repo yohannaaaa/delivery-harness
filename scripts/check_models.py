@@ -7,7 +7,7 @@ from harness import models
 from harness.config import config
 
 def get(url, key):
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"})
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}", "User-Agent": "delivery-harness/0.2"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
 
@@ -26,6 +26,22 @@ for prov, (base, keyname) in models.PROVIDERS.items():
             print("   ", i)
     except Exception as e:
         print("   could not list models:", type(e).__name__, str(e)[:200])
+
+import urllib.error
+gk = config.get("GROQ_API_KEY")
+if gk:
+    try:
+        body = json.dumps({"model": "openai/gpt-oss-120b", "max_tokens": 10,
+                           "messages": [{"role": "user", "content": "Reply with: ready"}]}).encode()
+        r = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions", data=body, method="POST",
+                                   headers={"Authorization": f"Bearer {gk}", "Content-Type": "application/json",
+                                            "User-Agent": "delivery-harness/0.2"})
+        with urllib.request.urlopen(r, timeout=30) as resp:
+            print("\ngroq test call: OK", json.loads(resp.read())["choices"][0]["message"]["content"][:30])
+    except urllib.error.HTTPError as e:
+        print("\ngroq test call: HTTP", e.code, e.read().decode(errors="replace")[:300])
+    except Exception as e:
+        print("\ngroq test call failed:", e)
 
 for role in ("builder", "examiner", "discovery"):
     try:

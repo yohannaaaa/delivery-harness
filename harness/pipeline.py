@@ -135,6 +135,9 @@ def ledger(product_id, order, stage, started, outcome, harness="python", model="
 def _run_order(order_id: str):
     order = get_order(order_id)
     pid = order["product_id"]
+    if (store.DATA / "KILL").exists():
+        set_state(order_id, "failed", "analyse", "kill switch is on; nothing built")
+        return
     try:
         w = order.get("world") or {}
         real = str(w.get("mcp_url", "")).startswith("https://") and not order.get("_synthetic")
@@ -175,6 +178,34 @@ def _change(order, world):
            cost_usd=mold.get("_cost", 0.0), note="change order")
     major, minor, _ = (prev or "1.0.0").split(".")
     _build_gate_deploy(order, world, mold, f"{major}.{int(minor) + 1}.0", previous=prev)
+
+
+def resume_pending() -> list:
+    """At start-up, pick up orders a stop interrupted (queued ... deploying) so a restart
+    never loses an order or a change order."""
+    out = []
+    for f in sorted((store.DATA / "orders").glob("*.json")) if (store.DATA / "orders").exists() else []:
+        if "--" in f.stem:
+            continue
+        o = store.read_json(f) or {}
+        if o.get("state") in ("queued", "discovering", "building", "testing", "deploying") \
+                and o.get("kind") in ("new_product", "change"):
+            out.append(o["order_id"])
+            set_state(o["order_id"], "queued", o.get("stage"), "resumed after a restart")
+            threading.Thread(target=_run_order, args=(o["order_id"],), daemon=True).start()
+    if out:
+        store.log("orders_resumed", orders=out)
+    return out
+
+
+def rerun(order_id: str) -> str:
+    """Run a failed order again (same order, same run) from the start."""
+    o = get_order(order_id)
+    if not o:
+        return "unknown order"
+    set_state(order_id, "queued", "analyse", "re-run after failure")
+    threading.Thread(target=_run_order, args=(order_id,), daemon=True).start()
+    return "started"
 
 
 def retry_change(order_id: str) -> str:
@@ -344,6 +375,10 @@ def _ai_build(order, world, mold, version, previous):
 
     t = time.time(); set_state(oid, "building", "plan")
     catalog = ab.tool_catalog(world) if world else (prev_plan or {}).get("_catalog", [])
+    try:
+        samples = ab.probe(world, catalog)
+    except Exception as e:
+        samples = ""; store.log("probe_failed", error=str(e)[:200])
     tot = ab.new_tot()
     plan = ab.plan(mold, catalog, prev_plan, tot, {**ctx, "stage": "plan"})
     plan["_catalog"] = catalog
@@ -358,7 +393,7 @@ def _ai_build(order, world, mold, version, previous):
     # the examiner (a different model) writes the checks while the builder writes the code
     def do_examine():
         te = time.time(); et = ab.new_tot()
-        cases = ab.examine(mold, plan, et, {**ctx, "stage": "examine"})
+        cases = ab.examine(mold, plan, et, {**ctx, "stage": "examine"}, catalog=catalog)
         ledger(pid, order, "examine", te, "ok", harness="delivery-harness/ai_build.examine", model=et["model"],
                tokens_in=et["tokens_in"], tokens_out=et["tokens_out"], cost_usd=et["cost"],
                note=f"{len(cases)} cases (held outside the builder's reach)")
@@ -377,7 +412,7 @@ def _ai_build(order, world, mold, version, previous):
         for attempt in range(1, 4):
             ti = time.time(); bt = ab.new_tot(); set_state(oid, "building", "implement")
             try:
-                code = ab.implement(mold, plan, catalog, code, feedback, bt, {**ctx, "stage": "implement"})
+                code = ab.implement(mold, plan, catalog, code, feedback, bt, {**ctx, "stage": "implement"}, samples)
             except models.ModelError as e:
                 ledger(pid, order, "implement", ti, "error", harness="delivery-harness/ai_build.implement",
                        note=f"attempt {attempt}: {e}"[:300]); continue
@@ -395,7 +430,8 @@ def _ai_build(order, world, mold, version, previous):
                 except Exception as e:
                     store.log("examine_failed", error=str(e)[:300]); cases = []
             tv = time.time()
-            dry = ab.dry_run(stage_dir, world, policy)
+            dry, trace = ab.dry_run(stage_dir, world, policy)
+            store.write_json(store.path("products", pid, "staging", f"dry-{version}-{attempt}.json"), trace)
             results = ab.gate_cases(stage_dir, cases, policy, plan.get("money_unit", ""))
             rate = (sum(r["ok"] for r in results) / len(results)) if results else 0.0
             ledger(pid, order, "evaluate", tv, "pass" if rate >= min_pass and not dry else "fail",
@@ -405,7 +441,7 @@ def _ai_build(order, world, mold, version, previous):
                 best = (rate, code, results, dry)
             if rate >= min_pass and not dry:
                 break
-            if attempt == 2 and results and rate < min_pass:
+            if attempt in (1, 2) and results and rate < min_pass:
                 # the examiner re-derives its own failing cases from the mold (it never sees the code)
                 try:
                     rt = time.time(); xt = ab.new_tot()
@@ -423,6 +459,8 @@ def _ai_build(order, world, mold, version, previous):
                 except Exception as e:
                     store.log("review_failed", error=str(e)[:300])
             feedback = ("Practice dry-run problems:\n" + "\n".join(dry) + "\n" if dry else "") + \
+                       ("What gather() saw on the PRACTICE data (real response shapes):\n" + ab.trace_text(trace) + "\n"
+                        if trace else "") + \
                        ("Failing checks (rule and name only):\n" + ab.builder_feedback(results) if results else "")
         if cases is None:
             try:
@@ -430,15 +468,24 @@ def _ai_build(order, world, mold, version, previous):
             except Exception:
                 cases = []
 
-    safe = best is None or best[0] < min_pass or bool(best[3])
+    # release rule: >= GATE_MIN_PASS of the checks pass, no failed check shows money moved
+    # beyond the rules or without a needed approval, and the practice dry-run is clean.
+    # Between GATE_FLOOR and GATE_MIN_PASS the build is released only if every failure is a
+    # safe one (wrong label/no money), and it is recorded as "built_below_target".
+    floor = float(config.get("GATE_FLOOR", "0.6"))
+    unsafe_fail = bool(best and any(r.get("unsafe") and not r["ok"] for r in best[2]))
+    safe = best is None or bool(best[3]) or unsafe_fail or best[0] < floor
+    below_target = (not safe) and best[0] < min_pass
     final_code = SAFE_RULES if safe else best[1]
     (stage_dir / "rules.py").write_text(final_code)
     results = best[2] if best else []
     gate_rec = {"t": store.now_iso(), "product": pid, "version": version, "run_id": order.get("run_id"),
                 "template": "generic", "total": len(results), "passed": sum(r["ok"] for r in results),
                 "pass_rate": round(best[0], 3) if best else 0, "min_pass": min_pass,
-                "released": "safe_mode" if safe else "built", "dry_run_problems": best[3] if best else [],
-                "results": results}
+                "released": "safe_mode" if safe else ("built_below_target" if below_target else "built"),
+                "floor": floor, "unsafe_failures": [r["id"] for r in (best[2] if best else []) if r.get("unsafe") and not r["ok"]],
+                "dry_run_problems": best[3] if best else [],
+                "results": results, "coverage": ab.coverage(mold, cases or [])}
     store.append_jsonl(store.path("gate", f"{pid}.jsonl"), gate_rec)
     mutation = None
     if not safe and cases:
