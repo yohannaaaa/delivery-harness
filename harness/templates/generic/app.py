@@ -113,8 +113,19 @@ def _retry_later(delivery, ctx, attempt):
     threading.Timer(15 * (attempt + 1), again).start()
 
 
+def _remember(ctx, subj, decision, status, now):
+    """Keep a short history of decisions; scheduled jobs (reports) read it."""
+    h = ctx.state.get("history", []) or []
+    h.append({"subject": subj, "outcome": decision.get("outcome"), "amount": decision.get("amount"),
+              "rules": decision.get("rules"), "status": status, "summary": (decision.get("summary") or "")[:300],
+              "facts": decision.get("_facts_brief"), "at": now})
+    ctx.state.set("history", h[-500:])
+
+
 def handle(delivery: dict, ctx) -> dict:
     kind = delivery.get("kind", "")
+    if kind.startswith("schedule."):
+        delivery = {**delivery, "history": ctx.state.get("history", []) or []}
     payload = delivery.get("payload") or {}
     if kind.startswith("webhook."):
         return _on_webhook(kind[len("webhook."):], payload, delivery, ctx)
@@ -134,6 +145,11 @@ def handle(delivery: dict, ctx) -> dict:
         raise
     decision = rules.decide(facts, ctx.policy, _now(delivery))
     key_base = f"{ctx.product_id}:{subj}"
+    try:
+        decision["_facts_brief"] = {k: v for k, v in facts.items()
+                                    if isinstance(v, (str, int, float, bool)) and len(str(v)) < 80}
+    except Exception:
+        pass
 
     appr = decision.get("approval")
     if appr and appr.get("request"):
@@ -152,6 +168,8 @@ def handle(delivery: dict, ctx) -> dict:
                                                          "summary": decision.get("summary", "")})
         _run_steps(ctx, decision.get("actions") or [], key_base + ":pre")
         result = {"status": "deferred", "summary": ("waiting for approval: " + decision.get("summary", ""))[:2000]}
+        if not pend:
+            _remember(ctx, subj, decision, "waiting_approval", _now(delivery))
         return result
 
     res, failed = _run_steps(ctx, decision.get("actions") or [], key_base)
@@ -162,6 +180,7 @@ def handle(delivery: dict, ctx) -> dict:
     if result["status"] not in ("handled", "deferred", "rejected"):
         result["status"] = "handled"
     ctx.state.set(f"final:{subj}", result)
+    _remember(ctx, subj, decision, result["status"], _now(delivery))
     return result
 
 
