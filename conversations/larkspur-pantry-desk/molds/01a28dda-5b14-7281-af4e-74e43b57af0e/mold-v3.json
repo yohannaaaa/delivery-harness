@@ -1,0 +1,49 @@
+{
+  "answers": [],
+  "brief": "{}",
+  "changes": [
+    {
+      "order_id": "larkspur-change-1",
+      "text": "Two changes from now: refunds for missing items over \u20ac20 need Aoife's approval in #accounts (no approval was needed below \u20ac300 before), and spoiled items with a photo are refunded to the card instead of credited. Thursday's packing cutoff moves to Tuesday 12:00.",
+      "virtual_now": "2026-03-10T13:00:00Z"
+    }
+  ],
+  "client": "Larkspur Pantry",
+  "decisions": [
+    {
+      "decision": "mold built from raw answers",
+      "reason": "model mold failed: mold had no rules"
+    }
+  ],
+  "defaults": [],
+  "documents": [],
+  "people": [],
+  "product_id": "larkspur-pantry-desk",
+  "request": "Customers write to us to skip, pause, cancel, change addresses, swap meals and complain about missing or spoiled items. Build a box desk that handles these tickets end to end in our systems and keeps the kitchen and accounts right. Talk to the team.",
+  "rules": [
+    {
+      "changed_by": "larkspur-change-1",
+      "effective_from": "2026-03-10T13:00:00Z",
+      "evidence": "CHANGE",
+      "previous": "No approval was needed below \u20ac300 for missing items",
+      "rule": "Refunds for missing items over \u20ac20 need Aoife's approval in #accounts"
+    },
+    {
+      "changed_by": "larkspur-change-1",
+      "effective_from": "2026-03-10T13:00:00Z",
+      "evidence": "CHANGE",
+      "previous": "Spoiled items with a photo are credited",
+      "rule": "Spoiled items with a photo are refunded to the card instead of credited"
+    },
+    {
+      "changed_by": "larkspur-change-1",
+      "effective_from": "2026-03-10T13:00:00Z",
+      "evidence": "CHANGE",
+      "previous": "Thursday's packing cutoff was at its previous default time",
+      "rule": "Thursday's packing cutoff moves to Tuesday 12:00"
+    }
+  ],
+  "summary": "Customers write to us to skip, pause, cancel, change addresses, swap meals and complain about missing or spoiled items. Build a box desk that handles these tickets end to end in our systems and keeps the kitchen and accounts right. Talk to the team.",
+  "template": "generic",
+  "version": 3
+}

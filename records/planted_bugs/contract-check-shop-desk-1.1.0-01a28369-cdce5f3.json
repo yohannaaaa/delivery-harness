@@ -1,0 +1,29 @@
+{
+ "product": "contract-check-shop-desk",
+ "version": "1.1.0",
+ "run_id": "01a28369-afb8-714a-ac46-627d99b6e528",
+ "checks_repo_commit": "cdce5f30acddabf392765c0d53f263f5b7a6c109",
+ "checks_repo_message": "contract-check-shop-desk 1.1.0: checks, gate and mutation record (run 01a28369-afb8-714a-ac46-627d99b6e528)",
+ "caught": 0,
+ "mutants": 3,
+ "details": [
+  {
+   "kind": "compare",
+   "bug": "line 109: Gt flipped",
+   "caught": false,
+   "caught_by": []
+  },
+  {
+   "kind": "compare",
+   "bug": "line 111: GtE flipped",
+   "caught": false,
+   "caught_by": []
+  },
+  {
+   "kind": "policy",
+   "bug": "max_refund_limit: 0 -> 1",
+   "caught": false,
+   "caught_by": []
+  }
+ ]
+}

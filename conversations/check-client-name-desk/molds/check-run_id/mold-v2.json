@@ -1,0 +1,18 @@
+{
+  "answers": [],
+  "changes": [
+    {
+      "order_id": "check-order_id-change",
+      "text": "check-request_text",
+      "virtual_now": "2026-01-05T08:00:00+00:00"
+    }
+  ],
+  "client": "check-client_name",
+  "defaults": [],
+  "people": [],
+  "product_id": "check-client-name-desk",
+  "request": "check-request_text",
+  "rules": [],
+  "template": "echo",
+  "version": 2
+}

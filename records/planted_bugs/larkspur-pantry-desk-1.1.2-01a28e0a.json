@@ -1,0 +1,69 @@
+{
+ "product": "larkspur-pantry-desk",
+ "version": "1.1.2",
+ "run_id": "01a28e0a-dc64-73ad-919e-b450c84f3b59",
+ "checks_repo_commit": "1dfcf51aa256b24ba9c4e904febff9c34703b628",
+ "checks_repo_message": "larkspur-pantry-desk 1.1.2: checks, gate and mutation record (run 01a28e0a-dc64-73ad-919e-b450c84f3b59)",
+ "caught": 7,
+ "mutants": 7,
+ "details": [
+  {
+   "kind": "compare",
+   "bug": "line 258: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C1"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 260: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C1"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 401: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C1"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "tuesday_cutoff_hour: 18 -> 36",
+   "caught": true,
+   "caught_by": [
+    "C1"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "thursday_cutoff_hour: 12 -> 24",
+   "caught": true,
+   "caught_by": [
+    "C1"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "saturday_cutoff_hour: 18 -> 36",
+   "caught": true,
+   "caught_by": [
+    "C1"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "large_refund_threshold: 2000 -> 4000",
+   "caught": true,
+   "caught_by": [
+    "C1",
+    "C2",
+    "C7"
+   ]
+  }
+ ]
+}

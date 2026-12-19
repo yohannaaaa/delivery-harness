@@ -1,0 +1,100 @@
+{
+  "answers": [
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What is the exact time zone used for tracking ticket submission dates and refund windows?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What is the maximum time window (in hours or days) after a ticket purchase during which a refund request can be submitted?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What is the exact rounding rule and currency unit for calculating refund amounts when partial payments or fees are involved?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "Under what specific exception conditions must a refund request be routed to a human for manual approval instead of automated processing?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "Who specifically (by role) must approve refunds that exceed the automated threshold, via which communication channel, and what is the exact monetary limit for that threshold?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "How should the system handle duplicate refund request IDs to ensure idempotency when the same request is received multiple times?"
+    },
+    {
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "persona_id": "sam",
+      "question": "What specific error codes or failure responses from external payment systems should trigger an automatic retry, and what is the maximum number of retry attempts?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What is the exact communication format and channel used to notify the customer about the outcome of their refund request?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What is strictly prohibited\u2014is there anything the software must never do under any circumstance during the refund process?"
+    }
+  ],
+  "approval": "none stated",
+  "brief": "**Contract check** (does not use a graded attempt). Sim Hours calls every tool of your harness once: `submit_order`, `order_status`, a normal `deliver`, the same request id twice, a change order, a delivery after the change and a scheduled job. Skip questions if you like, call `mark_build_complete` with a stub release, then answer the five virtual minutes of deliveries. The debrief is a pass/fail table per contract rule.",
+  "client": "Contract check shop",
+  "decisions": [
+    {
+      "decision": "Refund requested amount up to what was paid",
+      "reason": "Explicitly mandated across all discovery questions"
+    }
+  ],
+  "defaults": [],
+  "delivery_kinds": [],
+  "documents": [],
+  "events": [],
+  "handoff": "none stated",
+  "money_unit": "standard currency units as paid by the customer",
+  "numbers": {},
+  "open_questions": [],
+  "operations": [
+    "Sim Hours calls every tool of the harness once including the same request id twice"
+  ],
+  "people": [
+    {
+      "about": "",
+      "id": "sam",
+      "name": "Sam \u00b7 Shop owner",
+      "role": "shop-owner",
+      "suggested": []
+    }
+  ],
+  "product_id": "contract-check-shop-desk",
+  "reply_style": "tell the customer the outcome of their refund request",
+  "request": "Build an app that refunds what each ticket asks for and tells the customer.",
+  "rules": [
+    {
+      "default": false,
+      "evidence": [
+        "A1"
+      ],
+      "id": "R1",
+      "reason": "Directly stated in discovery log",
+      "text": "Refund what the customer asks for, up to what they paid."
+    }
+  ],
+  "success": "Passing the contract check debrief table and processing the virtual deliveries correctly.",
+  "summary": "Build an app that refunds what each ticket asks for and tells the customer. It handles contract checks by calling harness tools and evaluates contract rules.",
+  "systems": [
+    "Sim Hours harness: calls submit_order, order_status, deliver, duplicate request id, change order, delivery after change, scheduled job, and mark_build_complete"
+  ],
+  "template": "generic",
+  "time": "virtual minutes of deliveries",
+  "version": 1
+}

@@ -1,0 +1,137 @@
+{
+  "answers": [
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What is the exact maximum refund amount allowed per ticket without manual review?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What is the exact time window in days from the original purchase date during which a ticket remains eligible for a refund?"
+    },
+    {
+      "answer": "At 09:00: The test shop gets a handful of orders a day.",
+      "persona_id": "sam",
+      "question": "In which time zone are all cutoff times, schedules, and day counts evaluated?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "How are partial days counted when determining the refund eligibility window?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What specific currency units and decimal rounding rules must be applied to refund amounts?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What exact exception or edge case causes a refund request to be rejected automatically instead of processed?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What specific conditions require a refund request to be routed to a human person for manual review?"
+    },
+    {
+      "answer": "Owner of the test shop. I look after the contract check shop.",
+      "persona_id": "sam",
+      "question": "Who is the specific approver role, and through which exact communication channel must human approvals be submitted?"
+    },
+    {
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "persona_id": "sam",
+      "question": "What is the exact monetary threshold above which an approval is required, and does that limit itself require approval to change?"
+    },
+    {
+      "answer": "Owner of the test shop. I look after the contract check shop.",
+      "persona_id": "sam",
+      "question": "What is the complete list of all types of incoming requests and scheduled background jobs the app will receive, and what exact action must be taken for each?"
+    },
+    {
+      "answer": "Refund what the customer asks for, up to what they paid.",
+      "persona_id": "sam",
+      "question": "What exact template, tone, or formatting style must be used when telling the customer about their refund?"
+    },
+    {
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "persona_id": "sam",
+      "question": "What external systems does the app integrate with, and what specific error codes or failure responses can they return?"
+    },
+    {
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "persona_id": "sam",
+      "question": "What is the exact retry schedule, maximum attempt count, and backoff interval for failed operations or API calls?"
+    },
+    {
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "persona_id": "sam",
+      "question": "How does the app identify duplicate requests, and what idempotency key mechanism or storage duration is used to handle them?"
+    },
+    {
+      "answer": "This is a quick check of your harness. Ask me anything.",
+      "persona_id": "sam",
+      "question": "What specific actions or behaviors must the software never perform under any circumstances?"
+    }
+  ],
+  "approval": "none specified",
+  "brief": "**Contract check** (does not use a graded attempt). Sim Hours calls every tool of your harness once: `submit_order`, `order_status`, a normal `deliver`, the same request id twice, a change order, a delivery after the change and a scheduled job. Skip questions if you like, call `mark_build_complete` with a stub release, then answer the five virtual minutes of deliveries. The debrief is a pass/fail table per contract rule.",
+  "changes": [
+    {
+      "order_id": "check-change-1",
+      "text": "From now on, post every refund in #approvals too.",
+      "virtual_now": "2026-01-05T09:02:30Z"
+    }
+  ],
+  "client": "Contract check shop",
+  "decisions": [],
+  "defaults": [],
+  "delivery_kinds": [
+    {
+      "kind": "ticket.created",
+      "payload": "ticket and customer payment details",
+      "what_to_do": "Refund what the customer asks for, up to what they paid, and tell the customer."
+    }
+  ],
+  "documents": [],
+  "events": [],
+  "handoff": "none specified",
+  "money_unit": "standard currency units",
+  "numbers": {},
+  "open_questions": [],
+  "operations": [],
+  "people": [
+    {
+      "about": "",
+      "id": "sam",
+      "name": "Sam \u00b7 Shop owner",
+      "role": "shop-owner",
+      "suggested": []
+    }
+  ],
+  "product_id": "contract-check-shop-desk",
+  "reply_style": "standard customer notification",
+  "request": "Build an app that refunds what each ticket asks for and tells the customer.",
+  "rules": [
+    {
+      "changed_by": "check-change-1",
+      "default": false,
+      "effective_from": "2026-01-05T09:02:30Z",
+      "evidence": [
+        "CHANGE"
+      ],
+      "id": "R1",
+      "previous": "Refund what each ticket asks for, up to what they paid.",
+      "reason": "Directly stated in answer A1.",
+      "text": "Refund what each ticket asks for, up to what they paid, and post every refund in #approvals too."
+    }
+  ],
+  "success": "Passing the contract check pass/fail table per contract rule.",
+  "summary": "Build an app for a contract check shop that refunds what each ticket asks for, up to what the customer paid, and tells the customer.",
+  "systems": [],
+  "template": "generic",
+  "time": "Evaluated at 09:00 for orders received a day",
+  "version": 3
+}

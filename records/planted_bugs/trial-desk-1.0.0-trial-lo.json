@@ -1,0 +1,187 @@
+{
+ "product": "trial-desk",
+ "version": "1.0.0",
+ "run_id": "trial-local",
+ "checks_repo_commit": "aef610b097f22ef54ea035873ba40a74edd1d17e",
+ "checks_repo_message": "trial-desk 1.0.0: checks, gate and mutation record (run trial-local)",
+ "caught": 16,
+ "mutants": 16,
+ "details": [
+  {
+   "kind": "compare",
+   "bug": "line 146: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C5",
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 196: Lt flipped",
+   "caught": true,
+   "caught_by": [
+    "C14",
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 224: Lt flipped",
+   "caught": true,
+   "caught_by": [
+    "C14",
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 238: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 281: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 305: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 307: LtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 346: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "return_window_limit: 30 -> 60",
+   "caught": true,
+   "caught_by": [
+    "C9",
+    "C10",
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "late_return_limit: 60 -> 120",
+   "caught": true,
+   "caught_by": [
+    "C11",
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "defect_warranty_limit: 365 -> 730",
+   "caught": true,
+   "caught_by": [
+    "C15",
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "label_fee: 800 -> 1600",
+   "caught": true,
+   "caught_by": [
+    "C5",
+    "C7",
+    "C8",
+    "C9",
+    "C10",
+    "C19",
+    "C20",
+    "C21",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "incomplete_deduction_percent: 15 -> 30",
+   "caught": true,
+   "caught_by": [
+    "C19",
+    "C20",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "approval_threshold: 25000 -> 50000",
+   "caught": true,
+   "caught_by": [
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "recent_returns_limit: 3 -> 6",
+   "caught": true,
+   "caught_by": [
+    "C6",
+    "C19",
+    "C23",
+    "C24"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "recent_returns_days: 90 -> 180",
+   "caught": true,
+   "caught_by": [
+    "C19",
+    "C23",
+    "C24"
+   ]
+  }
+ ]
+}

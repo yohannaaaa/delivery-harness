@@ -192,13 +192,19 @@ def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max
                 else:
                     # Gemini 2.5+ counts its hidden thinking inside max_tokens: give it room
                     mt = min(max_tokens * 3, 60000) if provider == "gemini" else (
-                        min(max_tokens * 2, 32000) if provider == "groq" else max_tokens)
+                        min(max_tokens * 2, 32000) if provider in ("groq", "openrouter") else max_tokens)
                     body = {"model": model, "temperature": temperature, "max_tokens": mt,
                             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
                     if json_out and provider != "openrouter":
                         body["response_format"] = {"type": "json_object"}
                     if provider == "openrouter":
                         body["usage"] = {"include": True}
+                        # reasoning models spend hidden tokens first; in Larkspur run 01a28e70 Claude Haiku
+                        # used its whole allowance thinking and returned empty code 8 times out of 8.
+                        # Builder and discovery think briefly; the examiner keeps the default depth.
+                        eff = config.get(f"REASONING_{role.upper()}") or {"builder": "low", "discovery": "low"}.get(role)
+                        if eff:
+                            body["reasoning"] = {"effort": eff}
                     res = _post(base + "/chat/completions", body, {"Authorization": f"Bearer {key}"}, timeout)
                     text = (res.get("choices") or [{}])[0].get("message", {}).get("content") or ""
                     u = res.get("usage") or {}
@@ -227,7 +233,7 @@ def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max
                 errors.append(f"{provider}:{model}: HTTP {e.code} {msg}")
                 store.append_jsonl(store.path("logs", "model_calls.jsonl"), {
                     "t": store.now_iso(), "role": role, "provider": provider, "model": model,
-                    "outcome": f"http_{e.code}", "seconds": round(time.time() - t0, 2), **(context or {})})
+                    "outcome": f"http_{e.code}", "error": msg[:200], "seconds": round(time.time() - t0, 2), **(context or {})})
                 if e.code in (429, 500, 502, 503, 504) and attempt < 1:
                     time.sleep(4 * (attempt + 1)); continue
                 break
@@ -235,7 +241,7 @@ def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max
                 errors.append(f"{provider}:{model}: {type(e).__name__}: {str(e)[:200]}")
                 store.append_jsonl(store.path("logs", "model_calls.jsonl"), {
                     "t": store.now_iso(), "role": role, "provider": provider, "model": model,
-                    "outcome": type(e).__name__, "seconds": round(time.time() - t0, 2), **(context or {})})
+                    "outcome": type(e).__name__, "error": str(e)[:200], "seconds": round(time.time() - t0, 2), **(context or {})})
                 if attempt < 1 and not isinstance(e, TimeoutError) and "timed out" not in str(e):
                     time.sleep(3); continue
                 break

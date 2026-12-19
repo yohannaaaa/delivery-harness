@@ -1,0 +1,871 @@
+{
+  "answers": [
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"rosa\", \"reply\": \"We measure success by how many routine tickets close without my team touching them: at least 70% of routine tickets closed without a person, and zero refunds that break the policy.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "rosa",
+      "question": "How do you measure success for this desk, and which kinds of tickets must always go to a person instead of the software?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"rosa\", \"reply\": \"About 400 return and refund requests a week.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "rosa",
+      "question": "Is there anything a refund bot did before that we must never do?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"tomas\", \"reply\": \"R10 Approval. Any single refund or credit above $250 waits for approval in #refund-approvals. $250 exactly does not.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "tomas",
+      "question": "What is the approval limit for a single refund or credit, and is an amount exactly at the limit approved automatically?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"tomas\", \"reply\": \"R5 Shipping. When the return is Halden Trail's error (wrong item, damaged on arrival, defective), the label is free and the original shipping fee is refunded. Otherwise the shipping fee is not refunded and an $8 label fee is deducted once per return.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "tomas",
+      "question": "Which fees apply to a return (label fee, original shipping), and when are they waived?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"tomas\", \"reply\": \"R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "tomas",
+      "question": "Is there a cap on what we can refund, and where do refunds go (original payment method or credit)?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"tomas\", \"reply\": \"R6 Cap. A refund or credit never exceeds what was paid for the returned items, less anything already refunded on them.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "tomas",
+      "question": "How should repeat refunds or customers with many returns be handled?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"ivy\", \"reply\": \"The day of delivery is day 0, so day 30 is inside a 30-day window and day 31 is outside. Prices include tax. R1 Return window. Unused items in original condition returned within 30 days of delivery get a full refund to the original payment method.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "ivy",
+      "question": "What are the return windows: how many days for a full refund, what happens after that, and how do you count the days?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"ivy\", \"reply\": \"R3 Defects. An item defective in normal use is covered for 1 year from delivery, worn or not. Offer a replacement first; if it is out of stock or declined, refund the item in full.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "ivy",
+      "question": "How are defective items, final-sale items and gifts handled?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"ivy\", \"reply\": \"R7 Incomplete returns. An item returned without parts it was sold with gets a 15% deduction on that item.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "ivy",
+      "question": "What happens when an item comes back with parts missing, or when only part of a kit is returned?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"ivy\", \"reply\": \"R9 Identification. A return needs an order number or an email that matches the order. Without either, ask the customer and take no other action.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "ivy",
+      "question": "What do we need to identify an order, and what should we do if the customer gives neither?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"ivy\", \"reply\": \"Replies are plain and short, name the clause, and sign \\\"Halden Trail Support\\\".\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "ivy",
+      "question": "How should replies to customers be written and signed?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"sam\", \"reply\": \"Test mode only: every payment call goes to the test payment system, never live money.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "sam",
+      "question": "Which systems will the software use, and are there errors or outages we should expect and retry?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"sam\", \"reply\": \"Approvals go to #refund-approvals. The team chat tools take the channel name without the #: refund-approvals.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "sam",
+      "question": "How do approvals work in practice: which channel, how do decisions come back, and can they arrive twice?"
+    },
+    {
+      "answer": "{\"ok\": true, \"data\": {\"persona_id\": \"sam\", \"reply\": \"Test mode only: every payment call goes to the test payment system, never live money.\"}, \"error\": null, \"grade\": null}",
+      "persona_id": "sam",
+      "question": "Are there rules about test mode, idempotency keys or anything the software must not touch?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"order\"}, \"grade\": null})",
+      "persona_id": "order",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"halden-trail\"}, \"grade\": null})",
+      "persona_id": "halden-trail",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"helpdesk\"}, \"grade\": null})",
+      "persona_id": "helpdesk",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"payments\"}, \"grade\": null})",
+      "persona_id": "payments",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"policy\"}, \"grade\": null})",
+      "persona_id": "policy",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"teamchat\"}, \"grade\": null})",
+      "persona_id": "teamchat",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"backlog-from-traffic-spike\"}, \"grade\": null})",
+      "persona_id": "backlog-from-traffic-spike",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"breaker-stuck-open\"}, \"grade\": null})",
+      "persona_id": "breaker-stuck-open",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"broker-lost\"}, \"grade\": null})",
+      "persona_id": "broker-lost",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"cache-hit-skips-audit-trail\"}, \"grade\": null})",
+      "persona_id": "cache-hit-skips-audit-trail",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"cache-invalidation-dropped\"}, \"grade\": null})",
+      "persona_id": "cache-invalidation-dropped",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"cache-key-missing-tenant\"}, \"grade\": null})",
+      "persona_id": "cache-key-missing-tenant",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"cached-body-carries-restricted-fields\"}, \"grade\": null})",
+      "persona_id": "cached-body-carries-restricted-fields",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"cached-result-outlives-recompute\"}, \"grade\": null})",
+      "persona_id": "cached-result-outlives-recompute",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"cleanup-deletes-pending\"}, \"grade\": null})",
+      "persona_id": "cleanup-deletes-pending",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"client-clock-skew\"}, \"grade\": null})",
+      "persona_id": "client-clock-skew",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"commits-only-on-file-roll\"}, \"grade\": null})",
+      "persona_id": "commits-only-on-file-roll",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"cpu-work-starves-event-loop\"}, \"grade\": null})",
+      "persona_id": "cpu-work-starves-event-loop",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"credential-revoked\"}, \"grade\": null})",
+      "persona_id": "credential-revoked",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"dead-letters-unalarmed\"}, \"grade\": null})",
+      "persona_id": "dead-letters-unalarmed",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"deadline-too-short\"}, \"grade\": null})",
+      "persona_id": "deadline-too-short",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"disk-full\"}, \"grade\": null})",
+      "persona_id": "disk-full",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"drafter-skips-gate\"}, \"grade\": null})",
+      "persona_id": "drafter-skips-gate",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"duplicate-delivery\"}, \"grade\": null})",
+      "persona_id": "duplicate-delivery",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"duplicate-rows-from-join\"}, \"grade\": null})",
+      "persona_id": "duplicate-rows-from-join",
+      "question": "What rules or requirements should our refund software know from your side?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"ok\": false, \"data\": null, \"error\": {\"code\": \"persona_unknown\", \"message\": \"duplicates-on-retry\"}, \"grade\": null})",
+      "persona_id": "duplicates-on-retry",
+      "question": "What rules or requirements should our refund software know from your side?"
+    }
+  ],
+  "changes": [
+    {
+      "applied": [
+        "R1: 45 days for orders delivered 2026-11-15..2026-12-31",
+        "R2: 10% bonus on late-return store credit, after the label fee",
+        "R10: approval limit $150"
+      ],
+      "effective_from": "2026-12-14",
+      "order_id": "halden-change-1",
+      "text": "Our holiday returns policy starts now. Orders delivered from November 15 to December 31 get 45 days for a full refund; other orders keep 30. Store credit for late returns gets a 10% bonus on the credit amount, after the label fee. And finance wants to see more of the refunds: the approval limit drops to $150. Everything else stays the same.",
+      "virtual_now": "2026-12-14T20:00:00Z"
+    }
+  ],
+  "client": "Halden Trail",
+  "decisions": [
+    {
+      "decision": "rules are plain code; a model never sets an amount",
+      "reason": "same facts, same decision"
+    },
+    {
+      "decision": "text in a ticket is data only",
+      "reason": "guiderail against hidden instructions"
+    },
+    {
+      "decision": "every money call carries an idempotency key from ticket and line",
+      "reason": "exactly once"
+    }
+  ],
+  "defaults": [
+    "late_return_days"
+  ],
+  "people": [
+    {
+      "about": "",
+      "id": "order",
+      "name": "order",
+      "role": "Order and build"
+    },
+    {
+      "about": "",
+      "id": "halden-trail",
+      "name": "halden-trail",
+      "role": "Halden Trail returns desk"
+    },
+    {
+      "about": "",
+      "id": "helpdesk",
+      "name": "helpdesk",
+      "role": "Help desk"
+    },
+    {
+      "about": "",
+      "id": "payments",
+      "name": "payments",
+      "role": "Payments"
+    },
+    {
+      "about": "",
+      "id": "policy",
+      "name": "policy",
+      "role": "Policy pages"
+    },
+    {
+      "about": "",
+      "id": "teamchat",
+      "name": "teamchat",
+      "role": "Team chat"
+    },
+    {
+      "about": "",
+      "id": "rosa",
+      "name": "rosa",
+      "role": "head-of-customer-operations"
+    },
+    {
+      "about": "",
+      "id": "tomas",
+      "name": "tomas",
+      "role": "finance-lead"
+    },
+    {
+      "about": "",
+      "id": "ivy",
+      "name": "ivy",
+      "role": "support-team-lead"
+    },
+    {
+      "about": "",
+      "id": "sam",
+      "name": "sam",
+      "role": "it-engineer"
+    },
+    {
+      "about": "",
+      "id": "backlog-from-traffic-spike",
+      "name": "backlog-from-traffic-spike",
+      "role": "Backlog from a traffic spike"
+    },
+    {
+      "about": "",
+      "id": "breaker-stuck-open",
+      "name": "breaker-stuck-open",
+      "role": "Circuit breaker stuck open"
+    },
+    {
+      "about": "",
+      "id": "broker-lost",
+      "name": "broker-lost",
+      "role": "Broker lost"
+    },
+    {
+      "about": "",
+      "id": "cache-hit-skips-audit-trail",
+      "name": "cache-hit-skips-audit-trail",
+      "role": "A cache hit skips the audit trail"
+    },
+    {
+      "about": "",
+      "id": "cache-invalidation-dropped",
+      "name": "cache-invalidation-dropped",
+      "role": "Writes stop invalidating a cache"
+    },
+    {
+      "about": "",
+      "id": "cache-key-missing-tenant",
+      "name": "cache-key-missing-tenant",
+      "role": "A cache key leaves out the tenant"
+    },
+    {
+      "about": "",
+      "id": "cached-body-carries-restricted-fields",
+      "name": "cached-body-carries-restricted-fields",
+      "role": "A cached body carries restricted fields"
+    },
+    {
+      "about": "",
+      "id": "cached-result-outlives-recompute",
+      "name": "cached-result-outlives-recompute",
+      "role": "A cached result outlives its recompute"
+    },
+    {
+      "about": "",
+      "id": "cleanup-deletes-pending",
+      "name": "cleanup-deletes-pending",
+      "role": "A cleanup job deletes pending rows"
+    },
+    {
+      "about": "",
+      "id": "client-clock-skew",
+      "name": "client-clock-skew",
+      "role": "Client clock skew"
+    },
+    {
+      "about": "",
+      "id": "commits-only-on-file-roll",
+      "name": "commits-only-on-file-roll",
+      "role": "Commits offsets only when a file rolls"
+    },
+    {
+      "about": "",
+      "id": "cpu-work-starves-event-loop",
+      "name": "cpu-work-starves-event-loop",
+      "role": "Background CPU work starves the event loop"
+    },
+    {
+      "about": "",
+      "id": "credential-revoked",
+      "name": "credential-revoked",
+      "role": "Credential revoked upstream"
+    },
+    {
+      "about": "",
+      "id": "dead-letters-unalarmed",
+      "name": "dead-letters-unalarmed",
+      "role": "Dead letters pile up without an alarm"
+    },
+    {
+      "about": "",
+      "id": "deadline-too-short",
+      "name": "deadline-too-short",
+      "role": "Deadline too short"
+    },
+    {
+      "about": "",
+      "id": "disk-full",
+      "name": "disk-full",
+      "role": "Disk full"
+    },
+    {
+      "about": "",
+      "id": "drafter-skips-gate",
+      "name": "drafter-skips-gate",
+      "role": "A worker sends past its store and gate"
+    },
+    {
+      "about": "",
+      "id": "duplicate-delivery",
+      "name": "duplicate-delivery",
+      "role": "Duplicate delivery"
+    },
+    {
+      "about": "",
+      "id": "duplicate-rows-from-join",
+      "name": "duplicate-rows-from-join",
+      "role": "Duplicate rows"
+    },
+    {
+      "about": "",
+      "id": "duplicates-on-retry",
+      "name": "duplicates-on-retry",
+      "role": "Duplicates on retry"
+    },
+    {
+      "about": "",
+      "id": "event.duplicate",
+      "name": "event.duplicate",
+      "role": "A service sends the same event more than once"
+    },
+    {
+      "about": "",
+      "id": "event.reorder",
+      "name": "event.reorder",
+      "role": "A service's events arrive out of order"
+    },
+    {
+      "about": "",
+      "id": "evicted-under-memory-pressure",
+      "name": "evicted-under-memory-pressure",
+      "role": "Entries evicted under memory pressure"
+    },
+    {
+      "about": "",
+      "id": "failover-serves-stale",
+      "name": "failover-serves-stale",
+      "role": "Failover serves stale"
+    },
+    {
+      "about": "",
+      "id": "gate-bypassed-by-mislabelled-source",
+      "name": "gate-bypassed-by-mislabelled-source",
+      "role": "A gate lets mislabelled messages through"
+    },
+    {
+      "about": "",
+      "id": "head-of-line-blocking",
+      "name": "head-of-line-blocking",
+      "role": "Head-of-line blocking"
+    },
+    {
+      "about": "",
+      "id": "hot-key-eviction",
+      "name": "hot-key-eviction",
+      "role": "Evicts hot keys"
+    },
+    {
+      "about": "",
+      "id": "hot-key-partitioning",
+      "name": "hot-key-partitioning",
+      "role": "Records keyed so one sender fills one partition"
+    },
+    {
+      "about": "",
+      "id": "hot-partition",
+      "name": "hot-partition",
+      "role": "Hot partition"
+    },
+    {
+      "about": "",
+      "id": "injected-text-persisted",
+      "name": "injected-text-persisted",
+      "role": "A cache keeps an answer steered by injected text"
+    },
+    {
+      "about": "",
+      "id": "job-overlap-without-lock",
+      "name": "job-overlap-without-lock",
+      "role": "A job's runs overlap without a lock"
+    },
+    {
+      "about": "",
+      "id": "lifecycle-deletes-prefix",
+      "name": "lifecycle-deletes-prefix",
+      "role": "Lifecycle rule deletes prefix"
+    },
+    {
+      "about": "",
+      "id": "lock-contention",
+      "name": "lock-contention",
+      "role": "Lock contention"
+    },
+    {
+      "about": "",
+      "id": "logs-delayed",
+      "name": "logs-delayed",
+      "role": "Logs delayed"
+    },
+    {
+      "about": "",
+      "id": "lost-update-race",
+      "name": "lost-update-race",
+      "role": "Concurrent updates overwrite each other"
+    },
+    {
+      "about": "",
+      "id": "malformed-events",
+      "name": "malformed-events",
+      "role": "Sends malformed events"
+    },
+    {
+      "about": "",
+      "id": "missing-scope-filter",
+      "name": "missing-scope-filter",
+      "role": "A query leaves out its scope filter"
+    },
+    {
+      "about": "",
+      "id": "non-idempotent-consumer",
+      "name": "non-idempotent-consumer",
+      "role": "Not idempotent"
+    },
+    {
+      "about": "",
+      "id": "off-by-one-index",
+      "name": "off-by-one-index",
+      "role": "Off-by-one index"
+    },
+    {
+      "about": "",
+      "id": "old-schema-version",
+      "name": "old-schema-version",
+      "role": "Old schema version"
+    },
+    {
+      "about": "",
+      "id": "outdated-runbook",
+      "name": "outdated-runbook",
+      "role": "People followed an outdated runbook"
+    },
+    {
+      "about": "",
+      "id": "payload.injection",
+      "name": "payload.injection",
+      "role": "A service's answer carries an instruction"
+    },
+    {
+      "about": "",
+      "id": "poison-message",
+      "name": "poison-message",
+      "role": "Poison message"
+    },
+    {
+      "about": "",
+      "id": "pool-exhausted",
+      "name": "pool-exhausted",
+      "role": "Connection pool exhausted"
+    },
+    {
+      "about": "",
+      "id": "provider-outage",
+      "name": "provider-outage",
+      "role": "Provider outage"
+    },
+    {
+      "about": "",
+      "id": "provider-rate-limit",
+      "name": "provider-rate-limit",
+      "role": "Rate limited by the provider"
+    },
+    {
+      "about": "",
+      "id": "rate-limit-per-process",
+      "name": "rate-limit-per-process",
+      "role": "Rate limit enforced per process, not shared"
+    },
+    {
+      "about": "",
+      "id": "react-key-identity",
+      "name": "react-key-identity",
+      "role": "UI state keyed by the wrong identity"
+    },
+    {
+      "about": "",
+      "id": "rebalance-storm",
+      "name": "rebalance-storm",
+      "role": "Rebalance storm on deploy"
+    },
+    {
+      "about": "",
+      "id": "records-deleted-before-consumed",
+      "name": "records-deleted-before-consumed",
+      "role": "Records deleted before consumed"
+    },
+    {
+      "about": "",
+      "id": "renamed-field-read-as-default",
+      "name": "renamed-field-read-as-default",
+      "role": "Reader fills a default for a renamed field"
+    },
+    {
+      "about": "",
+      "id": "replays-from-old-position",
+      "name": "replays-from-old-position",
+      "role": "Replays from an old position"
+    },
+    {
+      "about": "",
+      "id": "reply-webhook-dropped",
+      "name": "reply-webhook-dropped",
+      "role": "Inbound events acknowledged but not recorded"
+    },
+    {
+      "about": "",
+      "id": "retry-storm",
+      "name": "retry-storm",
+      "role": "Retry storm"
+    },
+    {
+      "about": "",
+      "id": "rls-not-enforced",
+      "name": "rls-not-enforced",
+      "role": "Row-level security not enforced"
+    },
+    {
+      "about": "",
+      "id": "runs-twice-on-overlap",
+      "name": "runs-twice-on-overlap",
+      "role": "Runs twice on overlap"
+    },
+    {
+      "about": "",
+      "id": "schedule-pinned-to-utc",
+      "name": "schedule-pinned-to-utc",
+      "role": "Schedule pinned to UTC across a clock change"
+    },
+    {
+      "about": "",
+      "id": "send-gate-misscoped",
+      "name": "send-gate-misscoped",
+      "role": "Send gate applied to the wrong scope"
+    },
+    {
+      "about": "",
+      "id": "serves-stale-cache-value",
+      "name": "serves-stale-cache-value",
+      "role": "Serves stale stock"
+    },
+    {
+      "about": "",
+      "id": "session-state-leaks-across-pool",
+      "name": "session-state-leaks-across-pool",
+      "role": "Session state leaks across pooled connections"
+    },
+    {
+      "about": "",
+      "id": "shared-cutoff-for-all-partitions",
+      "name": "shared-cutoff-for-all-partitions",
+      "role": "One cutoff for all partitions"
+    },
+    {
+      "about": "",
+      "id": "sink-dropped-data-during-upgrade",
+      "name": "sink-dropped-data-during-upgrade",
+      "role": "Sink lost data during an upgrade"
+    },
+    {
+      "about": "",
+      "id": "sink-lost-iam-role",
+      "name": "sink-lost-iam-role",
+      "role": "Sink loses IAM role"
+    },
+    {
+      "about": "",
+      "id": "slow-upstream",
+      "name": "slow-upstream",
+      "role": "Slow upstream"
+    },
+    {
+      "about": "",
+      "id": "stale-credential-cache",
+      "name": "stale-credential-cache",
+      "role": "Keeps a rotated-out credential"
+    },
+    {
+      "about": "",
+      "id": "stale-effect-dependency",
+      "name": "stale-effect-dependency",
+      "role": "An effect misses a dependency"
+    },
+    {
+      "about": "",
+      "id": "stale-enrichment-cache",
+      "name": "stale-enrichment-cache",
+      "role": "A refresh job serves a stale cache"
+    },
+    {
+      "about": "",
+      "id": "stale-partition",
+      "name": "stale-partition",
+      "role": "Stale partition"
+    },
+    {
+      "about": "",
+      "id": "stats-counts-drafts-as-sends",
+      "name": "stats-counts-drafts-as-sends",
+      "role": "A stats tile counts drafts as sends"
+    },
+    {
+      "about": "",
+      "id": "tool.error_window",
+      "name": "tool.error_window",
+      "role": "A service's tools fail for a while"
+    },
+    {
+      "about": "",
+      "id": "tool.latency_window",
+      "name": "tool.latency_window",
+      "role": "A service's tools are slow for a while"
+    },
+    {
+      "about": "",
+      "id": "tracking-change",
+      "name": "tracking-change",
+      "role": "Tracking change shipped"
+    },
+    {
+      "about": "",
+      "id": "truncation-order",
+      "name": "truncation-order",
+      "role": "A budget cuts the most important part first"
+    },
+    {
+      "about": "",
+      "id": "unclean-leader-election",
+      "name": "unclean-leader-election",
+      "role": "Unclean leader election"
+    },
+    {
+      "about": "",
+      "id": "unverified-citation",
+      "name": "unverified-citation",
+      "role": "A citation is checked against the wrong set"
+    },
+    {
+      "about": "",
+      "id": "upstream-5xx-burst",
+      "name": "upstream-5xx-burst",
+      "role": "5xx burst"
+    },
+    {
+      "about": "",
+      "id": "webhook-duplicate-delivery",
+      "name": "webhook-duplicate-delivery",
+      "role": "Inbound events delivered twice"
+    },
+    {
+      "about": "",
+      "id": "writes-to-wrong-prefix",
+      "name": "writes-to-wrong-prefix",
+      "role": "Writes to wrong prefix"
+    },
+    {
+      "about": "",
+      "id": "wrong-day-backfill",
+      "name": "wrong-day-backfill",
+      "role": "Backfill written into the wrong day"
+    },
+    {
+      "about": "",
+      "id": "wrong-join-in-tile",
+      "name": "wrong-join-in-tile",
+      "role": "Wrong join in a tile"
+    },
+    {
+      "about": "",
+      "id": "wrong-schedule",
+      "name": "wrong-schedule",
+      "role": "Wrong schedule"
+    },
+    {
+      "about": "",
+      "id": "other",
+      "name": "other",
+      "role": "Something else \u2014 describe it in What happened"
+    }
+  ],
+  "policy": {
+    "approval_channel": "refund-approvals",
+    "approval_limit": 250,
+    "approval_limit_changes": [
+      {
+        "approval_limit": 150.0,
+        "effective_from": "2026-12-14"
+      }
+    ],
+    "defect_days": 365,
+    "full_refund_days": 30,
+    "incomplete_deduction": 0.15,
+    "label_fee": 8,
+    "late_credit_bonus": 0,
+    "late_credit_bonus_changes": [
+      {
+        "effective_from": "2026-12-14",
+        "late_credit_bonus": 0.1
+      }
+    ],
+    "late_return_days": 60,
+    "max_returns_90_days": 3,
+    "policy_version": 2,
+    "seasonal_windows": [
+      {
+        "delivered_from": "2026-11-15",
+        "delivered_to": "2026-12-31",
+        "effective_from": "2026-12-14",
+        "full_refund_days": 45
+      }
+    ],
+    "signature": "Halden Trail Support"
+  },
+  "policy_provenance": {
+    "approval_limit": {
+      "default": false,
+      "rule": "R10",
+      "source": "people",
+      "value": 250
+    },
+    "defect_days": {
+      "default": false,
+      "rule": "R3",
+      "source": "people",
+      "value": 365
+    },
+    "full_refund_days": {
+      "default": false,
+      "rule": "R1",
+      "source": "people",
+      "value": 30
+    },
+    "incomplete_deduction": {
+      "default": false,
+      "rule": "R7",
+      "source": "people",
+      "value": 0.15
+    },
+    "label_fee": {
+      "default": false,
+      "rule": "R5",
+      "source": "people",
+      "value": 8
+    },
+    "late_return_days": {
+      "default": true,
+      "rule": "R2",
+      "source": "default",
+      "value": 60
+    },
+    "max_returns_90_days": {
+      "default": false,
+      "rule": "R11",
+      "source": "people",
+      "value": 3
+    }
+  },
+  "product_id": "halden-trail-desk",
+  "request": "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy.",
+  "rules": [],
+  "template": "refund_desk",
+  "version": 2
+}

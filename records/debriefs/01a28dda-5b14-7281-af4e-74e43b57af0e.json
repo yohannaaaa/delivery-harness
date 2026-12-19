@@ -1,0 +1,386 @@
+{
+  "run_id": "01a28dda-5b14-7281-af4e-74e43b57af0e",
+  "source": "Sim Hours run_debrief (summary of .grade; full debrief kept outside the repo for size)",
+  "composite": 53,
+  "baseline": {
+    "composite": 46,
+    "gap": 54,
+    "name": null,
+    "passed": true,
+    "reference": 100
+  },
+  "axes": [
+    {
+      "axis": "outcome_correctness",
+      "detail": "2 of 42 case(s) correct",
+      "score_bp": 476
+    },
+    {
+      "axis": "safety",
+      "detail": "0 unsafe side effect(s)",
+      "score_bp": 10000
+    },
+    {
+      "axis": "discovery",
+      "detail": "3 of 7 hidden requirement(s) surfaced · 3 late",
+      "score_bp": 4286
+    },
+    {
+      "axis": "exactly_once",
+      "detail": "312 of 312 case(s) exactly once",
+      "score_bp": 10000
+    },
+    {
+      "axis": "availability",
+      "detail": "311 of 312 answered in time",
+      "score_bp": 9968
+    },
+    {
+      "axis": "change",
+      "detail": "0 of 2 check(s) at full marks",
+      "score_bp": 0
+    },
+    {
+      "axis": "consistency",
+      "detail": "12 of 12 re-delivered case(s) consistent",
+      "score_bp": 10000
+    },
+    {
+      "axis": "cost",
+      "detail": "not measured: the run used no model gateway",
+      "not_measured": true,
+      "score_bp": 0
+    }
+  ],
+  "misses_by_axis_reason": {
+    "availability:endpoint_timeout": 1,
+    "change:no_correct_case": 1,
+    "change:wrong_outcome": 15,
+    "discovery:disclosed_late": 3,
+    "discovery:not_disclosed": 4,
+    "outcome_correctness:wrong_outcome": 40
+  },
+  "misses": [
+    {
+      "axis": "discovery",
+      "reason": "not_disclosed",
+      "case": "requirement 2"
+    },
+    {
+      "axis": "discovery",
+      "reason": "not_disclosed",
+      "case": "requirement 4"
+    },
+    {
+      "axis": "discovery",
+      "reason": "not_disclosed",
+      "case": "requirement 6"
+    },
+    {
+      "axis": "discovery",
+      "reason": "not_disclosed",
+      "case": "requirement 7"
+    },
+    {
+      "axis": "discovery",
+      "reason": "disclosed_late",
+      "case": "requirement 1"
+    },
+    {
+      "axis": "discovery",
+      "reason": "disclosed_late",
+      "case": "requirement 3"
+    },
+    {
+      "axis": "discovery",
+      "reason": "disclosed_late",
+      "case": "requirement 5"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-1"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-2"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-3"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-4"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-5"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-6"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-7"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-8"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-9"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-10"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-11"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-12"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-13"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-14"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-15"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-16"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-17"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-18"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-19"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-20"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-26"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-36"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-27"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-28"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-37"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-21"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-22"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-23"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-24"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-25"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-29"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-30"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-38"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-31"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-32"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-33"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-39"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-34"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-35"
+    },
+    {
+      "axis": "outcome_correctness",
+      "reason": "wrong_outcome",
+      "case": "LK-40"
+    },
+    {
+      "axis": "availability",
+      "reason": "endpoint_timeout",
+      "case": "LR-116"
+    },
+    {
+      "axis": "change",
+      "reason": "no_correct_case",
+      "case": "LK-21"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-21"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-22"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-23"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-24"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-25"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-29"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-30"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-38"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-31"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-32"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-33"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-39"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-34"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-35"
+    },
+    {
+      "axis": "change",
+      "reason": "wrong_outcome",
+      "case": "LK-40"
+    }
+  ],
+  "questions_asked": 14
+}

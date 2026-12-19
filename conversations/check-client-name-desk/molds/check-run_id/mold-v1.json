@@ -1,0 +1,11 @@
+{
+  "answers": [],
+  "client": "check-client_name",
+  "defaults": [],
+  "people": [],
+  "product_id": "check-client-name-desk",
+  "request": "check-request_text",
+  "rules": [],
+  "template": "echo",
+  "version": 1
+}

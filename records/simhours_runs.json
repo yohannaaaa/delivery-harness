@@ -1,0 +1,146 @@
+{
+  "fetched_at": "2026-12-19T14:57Z",
+  "source": "Sim Hours endpoint_runs for endpoint bcb72d6b-bcef-4856-9834-7b9e479b6891",
+  "runs": [
+    {
+      "run_id": "01a28ecc-a569-72f4-935c-9541117bdb97",
+      "scenario_id": "larkspur-pantry",
+      "status": "open",
+      "started_at": "2026-12-19T14:55:06.434404+00:00",
+      "closed_at": null,
+      "composite": null,
+      "is_final": false,
+      "tier": null
+    },
+    {
+      "run_id": "01a28e70-b634-74da-acef-58799c6a1fcf",
+      "scenario_id": "larkspur-pantry",
+      "status": "closed",
+      "started_at": "2026-12-19T13:14:41.295401+00:00",
+      "closed_at": "2026-12-19T14:19:50.330010+00:00",
+      "composite": 56,
+      "is_final": false,
+      "tier": "average"
+    },
+    {
+      "run_id": "01a28e0a-dc64-73ad-919e-b450c84f3b59",
+      "scenario_id": "larkspur-pantry",
+      "status": "closed",
+      "started_at": "2026-12-19T11:23:26.358407+00:00",
+      "closed_at": "2026-12-19T12:36:26.470651+00:00",
+      "composite": 57,
+      "is_final": false,
+      "tier": "average"
+    },
+    {
+      "run_id": "01a28dda-5b14-7281-af4e-74e43b57af0e",
+      "scenario_id": "larkspur-pantry",
+      "status": "closed",
+      "started_at": "2026-12-19T10:30:27.518453+00:00",
+      "closed_at": "2026-12-19T11:17:24.482721+00:00",
+      "composite": 53,
+      "is_final": false,
+      "tier": "average"
+    },
+    {
+      "run_id": "01a28dd5-59ca-7665-a43e-c134c1c70569",
+      "scenario_id": "factory-contract-check",
+      "status": "closed",
+      "started_at": "2026-12-19T10:24:59.484648+00:00",
+      "closed_at": "2026-12-19T10:27:29.445443+00:00",
+      "composite": 100,
+      "is_final": null,
+      "tier": "high"
+    },
+    {
+      "run_id": "01a28c5a-cc24-7500-beb2-caf52542793c",
+      "scenario_id": "halden-trail",
+      "status": "closed",
+      "started_at": "2026-12-19T03:31:30.647073+00:00",
+      "closed_at": "2026-12-19T03:48:17.708630+00:00",
+      "composite": null,
+      "is_final": false,
+      "tier": null
+    },
+    {
+      "run_id": "01a288e0-c575-7625-ad3b-03d13151b78d",
+      "scenario_id": "halden-trail",
+      "status": "closed",
+      "started_at": "2026-12-18T11:19:27.615327+00:00",
+      "closed_at": "2026-12-18T11:55:45.447893+00:00",
+      "composite": 53,
+      "is_final": false,
+      "tier": "average"
+    },
+    {
+      "run_id": "01a28369-afb8-714a-ac46-627d99b6e528",
+      "scenario_id": "factory-contract-check",
+      "status": "closed",
+      "started_at": "2026-12-17T09:51:11.511269+00:00",
+      "closed_at": "2026-12-17T09:53:28.817462+00:00",
+      "composite": 88,
+      "is_final": null,
+      "tier": "high"
+    },
+    {
+      "run_id": "01a28362-f4d6-76e1-ad79-6be81614d416",
+      "scenario_id": "factory-contract-check",
+      "status": "closed",
+      "started_at": "2026-12-17T09:43:50.508243+00:00",
+      "closed_at": "2026-12-17T09:50:28.579662+00:00",
+      "composite": 0,
+      "is_final": null,
+      "tier": "non_existent"
+    },
+    {
+      "run_id": "01a2835b-0e83-7774-9299-c421cf9c7470",
+      "scenario_id": "factory-contract-check",
+      "status": "closed",
+      "started_at": "2026-12-17T09:35:12.751274+00:00",
+      "closed_at": "2026-12-17T09:42:14.953123+00:00",
+      "composite": 0,
+      "is_final": null,
+      "tier": "non_existent"
+    },
+    {
+      "run_id": "01a28357-4d80-74df-beb8-fa440cf72c7f",
+      "scenario_id": "factory-contract-check",
+      "status": "closed",
+      "started_at": "2026-12-17T09:31:06.829745+00:00",
+      "closed_at": "2026-12-17T09:34:18.108554+00:00",
+      "composite": 0,
+      "is_final": null,
+      "tier": "non_existent"
+    },
+    {
+      "run_id": "01a27cb6-72fa-70c5-abb2-eb4722b90143",
+      "scenario_id": "factory-contract-check",
+      "status": "closed",
+      "started_at": "2026-12-16T02:37:41.722434+00:00",
+      "closed_at": "2026-12-16T02:39:23.215429+00:00",
+      "composite": 100,
+      "is_final": null,
+      "tier": "high"
+    },
+    {
+      "run_id": "01a27c90-aa71-722d-86d0-e07474eb50ed",
+      "scenario_id": "halden-trail",
+      "status": "closed",
+      "started_at": "2026-12-16T01:56:25.516414+00:00",
+      "closed_at": "2026-12-16T02:17:18.090905+00:00",
+      "composite": 97,
+      "is_final": true,
+      "tier": "high"
+    },
+    {
+      "run_id": "01a27c21-2720-774a-8596-6b99d0b3dd07",
+      "scenario_id": "halden-trail",
+      "status": "closed",
+      "started_at": "2026-12-15T23:54:37.452544+00:00",
+      "closed_at": "2026-12-16T00:15:49.549512+00:00",
+      "composite": 58,
+      "is_final": false,
+      "tier": "average"
+    }
+  ]
+}
