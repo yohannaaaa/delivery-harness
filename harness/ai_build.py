@@ -428,8 +428,10 @@ def examine_real(mold, samples, tot, ctx, catalog=None) -> list:
         if rid in seen_ids:
             continue
         seen_ids.add(rid)
-        calls = [c for c in (s_.get("calls") or []) if c.get("result")]
-        if not calls or str((s_.get("delivery") or {}).get("kind", "")).startswith("schedule."):
+        calls = [c for c in (s_.get("calls") or []) if c.get("result") and '"error"' not in c["result"][:40]]
+        # a check needs the request's whole record: with only one record read (e.g. the ticket
+        # without its order) the right amount cannot be known, so such samples are left out
+        if len(calls) < 2 or str((s_.get("delivery") or {}).get("kind", "")).startswith("schedule."):
             continue
         usable.append({"n": i, "delivery": s_.get("delivery"),
                        "records": [{"tool": c["tool"], "args": c.get("args"), "result": c["result"][:1500]} for c in calls]})
@@ -709,7 +711,9 @@ def dry_run(vdir, world, policy):
                     # a sample whose records are not in the practice copy (every read came back
                     # "unknown"/error) says nothing about the code: it is a warning, not a problem
                     missing = rec.calls and all(("error" in c) or ("unknown" in c.get("result", "").lower())
-                                                or ("not_found" in c.get("result", "").lower()) for c in rec.calls)
+                                                or ("not_found" in c.get("result", "").lower())
+                                                or re.fullmatch(r'\{"[a-z_]+": \[\]\}', c.get("result", "").strip())
+                                                for c in rec.calls)   # an empty search is "not here" too
                     if len(empty) * 2 >= len(facts) and missing:
                         store.log("dry_run_sample_not_in_practice", request_id=s_.get("request_id"))
                     elif len(empty) * 2 >= len(facts):

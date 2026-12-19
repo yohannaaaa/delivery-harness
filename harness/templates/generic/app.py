@@ -66,18 +66,99 @@ def _empty(v):
     return v is None or v == "" or v == [] or v == {} or (isinstance(v, str) and v.lower() in ("other", "unknown", "none"))
 
 
+def _explore(ctx, calls, limit=6):
+    """Follow the ids found in what gather() read to the other read tools that take them, so a
+    sample holds the request's whole record (order, payments, subscription ...), even when the
+    app's own gather() stopped early. Read-only; used only for samples the harness learns from."""
+    world = getattr(ctx, "world", None)
+    sch = world.schemas() if world is not None and hasattr(world, "schemas") else {}
+    if not sch:
+        return calls
+    ids, done = {}, {(c["tool"], json.dumps(c.get("args") or {}, sort_keys=True)) for c in calls}
+
+    def harvest(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if isinstance(v, (str, int)) and str(v) and (k == "id" or k.endswith("_id")):
+                    ids.setdefault(k, str(v))
+                harvest(v)
+        elif isinstance(x, list):
+            for v in x:
+                harvest(v)
+    for c in calls:
+        try:
+            harvest(json.loads(c.get("result") or "{}"))
+        except Exception:
+            pass
+    out, n = list(calls), 0
+    for tool, s_ in sorted(sch.items()):
+        req = (s_ or {}).get("required") or []
+        if n >= limit or not _is_read(tool) or len(req) != 1 or not req[0].endswith("_id"):
+            continue
+        val = ids.get(req[0])
+        if val is None:
+            continue
+        args = {req[0]: val}
+        if (tool, json.dumps(args, sort_keys=True)) in done:
+            continue
+        n += 1
+        try:
+            res = world.call(tool, args)
+            out.append({"tool": tool, "args": args, "result": json.dumps(res, default=str)[:1500]})
+        except Exception as e:
+            out.append({"tool": tool, "args": args, "error": str(e)[:200]})
+    return out
+
+
 def _sample(ctx, delivery, calls, facts=None, problem=None):
     """Keep a few real gather traces (and every problem) for the harness's rebuild."""
     key = "live_problems" if problem else "live_samples"
     cur = ctx.state.get(key, []) or []
-    if len(cur) >= 12:
+    if len(cur) >= 16:
         return
     rid = _original_id(delivery.get("request_id"))
     if not problem and any(_original_id((x.get("delivery") or {}).get("request_id")) == rid for x in cur):
         return          # one sample per request: a redo is the same request
+    sig = _signature(calls)
+    if sum(1 for x in cur if x.get("sig") == sig) >= 4:
+        return          # keep the samples varied: at most 4 of the same kind of request
+    try:
+        calls = _explore(ctx, calls)
+    except Exception:
+        pass
     cur.append({"delivery": {k: delivery.get(k) for k in ("kind", "request_id", "virtual_now", "payload")},
-                "calls": calls[:8], "facts": facts, "problem": problem})
+                "calls": calls[:8], "facts": facts, "problem": problem, "sig": sig})
     ctx.state.set(key, cur)
+
+
+def _signature(calls):
+    """What kind of request this is, from the first record read (its kind/type/category field),
+    so the samples the harness learns from cover different kinds. Run 01a28ffc: all 12 samples
+    were the same kind of ticket and none of the refund kind."""
+    # the record that holds the customer's own words says best what kind of request this is
+    ordered = sorted(calls or [], key=lambda c: 0 if '"text"' in (c.get("result") or "") else 1)
+    for c in ordered:
+        try:
+            res = json.loads(c.get("result") or "{}")
+        except Exception:
+            continue
+        stack = [res]
+        while stack:
+            x = stack.pop(0)
+            if isinstance(x, dict):
+                for k in ("kind", "type", "category", "topic", "reason"):
+                    if isinstance(x.get(k), str) and x[k]:
+                        txt = next((v for kk, v in x.items() if kk in ("text", "body", "message", "subject")
+                                    and isinstance(v, str) and v.strip()), "")
+                        if not txt and isinstance(res, dict):
+                            txt = next((v for kk, v in res.items() if kk in ("text", "body", "message")
+                                        and isinstance(v, str)), "")
+                        words = " ".join(w for w in txt.lower().split()[:2])
+                        return f"{c.get('tool')}:{x[k]}:{words}"
+                stack.extend(v for v in x.values() if isinstance(v, (dict, list)))
+            elif isinstance(x, list):
+                stack.extend(x)
+    return str((ordered[0] if ordered else {}).get("tool"))
 
 
 def _hold(ctx, delivery, why):

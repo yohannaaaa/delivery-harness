@@ -775,8 +775,9 @@ def watch_live(interval=20):
                         m = _marker(pid)
                     held = st.get("held") or []
                     learn = int((store.read_json(pdir / "versions" / live / "policy.json", {}) or {}).get("_learn") or 0)
-                    if learn:   # learning version: rebuild once enough real requests were read
-                        trigger = len(held) >= learn
+                    if learn:   # learning version: rebuild once enough, and varied enough, real requests were read
+                        sigs = {x.get("sig") for x in (st.get("live_samples") or []) + probs}
+                        trigger = len(held) >= learn and (len(sigs) >= 4 or len(held) >= 25)
                     else:
                         samples_now = len(st.get("live_samples") or [])
                         trigger = (probs and len(probs) > m.get("problems_seen", 0)) or \

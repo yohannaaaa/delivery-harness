@@ -1,7 +1,17 @@
 {
-  "fetched_at": "2026-12-19T18:48Z",
+  "fetched_at": "2026-12-19T21:20Z",
   "source": "Sim Hours endpoint_runs for endpoint bcb72d6b-bcef-4856-9834-7b9e479b6891",
   "runs": [
+    {
+      "run_id": "01a28ffc-0cc5-760a-b4fe-696b2942d882",
+      "scenario_id": "larkspur-pantry",
+      "status": "closed",
+      "started_at": "2026-12-19T20:26:30.248866+00:00",
+      "closed_at": "2026-12-19T21:14:34.179567+00:00",
+      "composite": 60,
+      "is_final": false,
+      "tier": "average"
+    },
     {
       "run_id": "01a28f5c-5691-70b2-b7d2-68ccffd84f22",
       "scenario_id": "larkspur-pantry",
