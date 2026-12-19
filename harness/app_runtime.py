@@ -60,6 +60,12 @@ class Ctx:
         self.product_id = PRODUCT
         self.version = VERSION
         self.world = World(os.environ["WORLD_URL"], os.environ["APP_TOKEN"]) if os.environ.get("WORLD_URL") else None
+        plan = APP_DIR / "plan.json"
+        if self.world is not None and plan.exists():
+            try:
+                self.world.preload_schemas(json.loads(plan.read_text()).get("_catalog") or [])
+            except Exception:
+                pass
         self.state = State(PRODUCT)
         pol = APP_DIR / "policy.json"
         self.policy = json.loads(pol.read_text()) if pol.exists() else {}

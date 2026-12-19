@@ -471,12 +471,17 @@ def _ai_build(order, world, mold, version, previous):
     prev_code = (prev_dir / "rules.py").read_text() if prev_dir and (prev_dir / "rules.py").exists() else ""
 
     t = time.time(); set_state(oid, "building", "plan")
-    catalog = ab.tool_catalog(world) if world else (prev_plan or {}).get("_catalog", [])
-    try:
-        samples = ab.probe(world, catalog)
-    except Exception as e:
-        samples = ""; store.log("probe_failed", error=str(e)[:200])
+    catalog = (prev_plan or {}).get("_catalog") or (ab.tool_catalog(world) if world else [])
     live = store.read_json(store.path("products", pid, "live_samples.json"), None)
+    if live:
+        # real request shapes from the live app are better evidence than the practice copy, and
+        # probing a slow world cost minutes per rebuild in Larkspur run 01a28f11: skip the probe
+        samples = ""; ab.LAST_PROBE["records"] = len(live)
+    else:
+        try:
+            samples = ab.probe(world, catalog)
+        except Exception as e:
+            samples = ""; store.log("probe_failed", error=str(e)[:200])
     learn = (not live) and ab.LAST_PROBE.get("records", 0) == 0
     if learn:
         store.log("learning_mode", product=pid,

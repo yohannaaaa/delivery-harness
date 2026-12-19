@@ -85,6 +85,8 @@ class World:
         msg = {"jsonrpc": "2.0", "id": next(_ids), "method": method}
         if params is not None:
             msg["params"] = params
+        if getattr(self, "_ended", False):
+            raise WorldError(f"{method}: run ended earlier; no more calls with this token")
         delay = 2.0
         tries = getattr(self, "rpc_retries", 5)
         for attempt in range(tries + 1):
@@ -106,8 +108,13 @@ class World:
                 continue
             break
         if "error" in resp:
+            if any(w in json.dumps(resp["error"]) for w in ("run_ended", "token_expired", "expired")):
+                self._ended = True    # stop every later call with this token (Sim Hours asked for this)
             raise WorldError(f"{method}: {resp['error']}")
-        return resp.get("result", {})
+        res = resp.get("result", {})
+        if isinstance(res, dict) and res.get("isError") and "run_ended" in json.dumps(res)[:2000]:
+            self._ended = True
+        return res
 
     def initialize(self) -> None:
         if self._initialized:
@@ -138,11 +145,27 @@ class World:
         """Input schema per tool, read once from tools/list. Argument names are
         mapped to these, so the app never depends on a guessed field name."""
         if getattr(self, "_schemas", None) is None:
+            if time.time() < getattr(self, "_schemas_retry_at", 0):
+                return {}
+            keep = getattr(self, "rpc_retries", 5)
             try:
+                self.rpc_retries = 1          # a slow tools/list must not hold up every call
                 self._schemas = {t["name"]: t.get("inputSchema") or {} for t in self.list_tools()}
             except WorldError:
-                return {}          # not cached: the next call tries again
+                # not cached, and not asked again for 5 minutes: in Larkspur run 01a28f11 every
+                # call re-asked a timing-out tools/list with 5 retries, so no ticket finished
+                self._schemas_retry_at = time.time() + 300
+                return {}
+            finally:
+                self.rpc_retries = keep
         return self._schemas
+
+    def preload_schemas(self, catalog: list) -> None:
+        """Use the tool list the harness read at build time (plan _catalog), so the app
+        never needs tools/list while serving."""
+        if catalog:
+            self._schemas = {t["name"]: {"properties": {k: {"type": v} for k, v in (t.get("args") or {}).items()},
+                                         "required": t.get("required") or []} for t in catalog if t.get("name")}
 
     def resolve(self, name: str) -> str:
         sch = self.schemas()

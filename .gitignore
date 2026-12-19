@@ -8,3 +8,5 @@ data-archive/
 data-test/
 data-test2/
 review_tmp/
+.env.bak
+.env.*.bak

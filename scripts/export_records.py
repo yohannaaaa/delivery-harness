@@ -91,6 +91,9 @@ def main():
                 if f.stem.endswith("-webhooks"):
                     rows = [{**r, "record": "webhook"} for r in rows]
                 merged[kind].setdefault(prod, []).extend(rows)
+        bt = base / "logs" / "builder_trials.jsonl"
+        if bt.exists():
+            merged.setdefault("builder_trials", {}).setdefault("all", []).extend(read_jsonl(bt))
         mc = base / "logs" / "model_calls.jsonl"
         if mc.exists():
             merged.setdefault("model_calls", {}).setdefault("all", []).extend(
@@ -159,7 +162,7 @@ def main():
     counts = {"records/planted_bugs": n_pb}
     for kind, prods in merged.items():
         for prod, rows in prods.items():
-            dest = ROOT / "records" / "model_calls.jsonl" if kind == "model_calls" else ROOT / kind / f"{prod}.jsonl"
+            dest = ROOT / "records" / f"{kind}.jsonl" if kind in ("model_calls", "builder_trials") else ROOT / kind / f"{prod}.jsonl"
             counts[f"{kind}/{prod}"] = write_jsonl(dest, rows)
     (ROOT / "records").mkdir(exist_ok=True)
     counts["records/releases"] = write_jsonl(ROOT / "records" / "releases.jsonl", releases)
