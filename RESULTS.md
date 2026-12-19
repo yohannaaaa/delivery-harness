@@ -24,24 +24,25 @@ Score from `records/simhours_runs.json` (Sim Hours `endpoint_runs`). Stage runs,
 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 55 | 1601.2 | 389878 | 237592 | 0.2562 | 307 | 14.29 | 181 | 126 |
 | Larkspur Pantry (Friday client) `01a28ffc`, score 60 | 73 | 4566.0 | 747067 | 552791 | 0.3769 | 310 | 1.36 | 309 | 1 |
 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 75 | 1715.9 | 621184 | 362377 | 0.3875 | 309 | 2.56 | 283 | 26 |
+| Larkspur Pantry (Friday client) `01a29073`, score 59 | 89 | 2020.8 | 729782 | 384433 | 0.4453 | 311 | 1.71 | 311 | 0 |
 | `check-run_id` (not a Sim Hours run) | 8 | 14.1 | 0 | 0 | 0.0000 | 0 | - | 0 | 0 |
 
-Total model cost over all stage runs in `ledger/`: **$1.5669**.
+Total model cost over all stage runs in `ledger/`: **$2.0122**.
 
 ## Per stage (all runs)
 
 | Stage | Runs | OK | Seconds total | Seconds mean | Tokens in | Tokens out | Cost (USD) |
 |---|---|---|---|---|---|---|---|
-| analyse | 34 | 34 | 2661.2 | 78.3 | 125092 | 127843 | 0.0636 |
-| deploy | 40 | 40 | 12.7 | 0.3 | 0 | 0 | 0.0000 |
-| evaluate | 103 | 24 | 1433.6 | 13.9 | 0 | 0 | 0.0000 |
-| examine | 35 | 35 | 4262.9 | 121.8 | 373452 | 605029 | 1.0701 |
-| examine-real | 9 | 9 | 234.7 | 26.1 | 67052 | 39312 | 0.0933 |
-| examine-review | 45 | 45 | 1384.0 | 30.8 | 324800 | 116209 | 0.2297 |
-| implement | 124 | 117 | 6388.5 | 51.5 | 1755213 | 921588 | 0.0766 |
+| analyse | 36 | 36 | 2794.0 | 77.6 | 138997 | 142500 | 0.0723 |
+| deploy | 46 | 46 | 14.6 | 0.3 | 0 | 0 | 0.0000 |
+| evaluate | 126 | 25 | 1519.9 | 12.1 | 0 | 0 | 0.0000 |
+| examine | 41 | 41 | 5268.5 | 128.5 | 461061 | 751944 | 1.3738 |
+| examine-real | 14 | 14 | 299.0 | 21.4 | 83276 | 50373 | 0.1181 |
+| examine-review | 56 | 56 | 1672.4 | 29.9 | 422951 | 158488 | 0.3318 |
+| implement | 148 | 140 | 6696.1 | 45.2 | 2201162 | 1067113 | 0.0766 |
 | pipeline | 4 | 0 | 0.0 | 0.0 | 0 | 0 | 0.0000 |
-| plan | 37 | 37 | 795.2 | 21.5 | 341804 | 131838 | 0.0336 |
-| release-commit | 28 | 28 | 135.5 | 4.8 | 0 | 0 | 0.0000 |
+| plan | 43 | 43 | 903.3 | 21.0 | 409748 | 155834 | 0.0396 |
+| release-commit | 34 | 34 | 161.0 | 4.7 | 0 | 0 | 0.0000 |
 
 ## Per change order and live rebuild
 
@@ -78,6 +79,11 @@ Time is from the first ledger entry of the order (its start: entry time minus it
 | hotfix-larkspur-pantry-desk-1.0.2 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 12-19 21:37:35 | 12-19 21:46:43 | 9.1 | 0.0786 | 19/34 | safe_mode |
 | larkspur-change-1 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 12-19 21:47:10 | 12-19 21:58:02 | 10.9 | 0.1435 | 29/47 | safe_mode (second attempt; first crashed, see ledger) |
 | hotfix-larkspur-pantry-desk-1.1.1 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 12-19 22:01:23 | 12-19 22:05:30 | 4.1 | 0.0600 | 19/27 | built_below_target |
+| hotfix-larkspur-pantry-desk-1.0.1 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 12-19 22:43:50 | 12-19 22:48:05 | 4.2 | 0.0673 | 16/29 | safe_mode |
+| hotfix-larkspur-pantry-desk-1.0.2 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 12-19 22:50:15 | 12-19 22:54:43 | 4.5 | 0.0684 | 26/49 | safe_mode |
+| hotfix-larkspur-pantry-desk-1.0.3 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 12-19 22:58:14 | 12-19 23:03:40 | 5.4 | 0.0658 | 24/34 | safe_mode |
+| larkspur-change-1 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 12-19 22:59:55 | 12-19 23:08:28 | 8.5 | 0.0771 | 24/34 | safe_mode |
+| hotfix-larkspur-pantry-desk-1.1.1 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 12-19 23:20:55 | 12-19 23:28:28 | 7.5 | 0.1013 | 25/31 | built |
 
 ## Per delivery
 
@@ -98,6 +104,7 @@ The app processes have no model client (`harness/templates/*` and `harness/app_r
 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 307 | 0.00083 | 14.29 | 30.00 | 30.00 |
 | Larkspur Pantry (Friday client) `01a28ffc`, score 60 | 310 | 0.00122 | 1.36 | 6.27 | 20.00 |
 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 309 | 0.00125 | 2.56 | 9.90 | 20.00 |
+| Larkspur Pantry (Friday client) `01a29073`, score 59 | 311 | 0.00143 | 1.71 | 3.32 | 7.55 |
 
 Stages in `records/model_calls.jsonl`: analyse, examine, examine-real, examine-review, implement, plan; 21 calls carry no stage: they are the key and route tests of `scripts/check_models.py` and `scripts/check_paid.py`, made between runs.
 
@@ -107,15 +114,15 @@ From `records/model_calls.jsonl` (every call, including failed ones).
 
 | Role | Provider:model | Calls | OK | Failed | Seconds mean | Cost (USD) |
 |---|---|---|---|---|---|---|
-| builder | gemini:gemini-2.5-flash | 178 | 158 | 20 | 9.6 | 0.0000 |
+| builder | gemini:gemini-2.5-flash | 220 | 192 | 28 | 9.3 | 0.0000 |
 | builder | gemini:gemini-3.5-flash-lite | 7 | 2 | 5 | 4.5 | 0.0000 |
-| builder | openrouter:anthropic/claude-haiku-5.5 | 34 | 13 | 21 | 58.9 | 0.0509 |
+| builder | openrouter:anthropic/claude-haiku-5.5 | 36 | 15 | 21 | 56.7 | 0.0569 |
 | builder | openrouter:nvidia/nemotron-3-ultra-550b-a55b:free | 2 | 2 | 0 | 202.3 | 0.0000 |
 | builder2 | openrouter:deepseek/deepseek-v4-flash | 14 | 14 | 0 | 87.6 | 0.0593 |
 | discovery | gemini:gemini-2.5-flash | 41 | 25 | 16 | 2.8 | 0.0000 |
 | discovery | gemini:gemini-3.5-flash-lite | 9 | 2 | 7 | 2.1 | 0.0000 |
 | discovery | gemini:gemini-3.7-flash | 3 | 0 | 3 | 42.7 | 0.0000 |
-| discovery | openrouter:anthropic/claude-haiku-5.5 | 22 | 22 | 0 | 18.9 | 0.0636 |
+| discovery | openrouter:anthropic/claude-haiku-5.5 | 25 | 25 | 0 | 19.0 | 0.0723 |
 | discovery | openrouter:nvidia/nemotron-3-ultra-550b-a55b:free | 2 | 2 | 0 | 156.2 | 0.0000 |
 | examiner | gemini:gemini-3.1-flash-lite | 15 | 15 | 0 | 3.9 | 0.0000 |
 | examiner | gemini:gemini-3.5-flash | 18 | 10 | 8 | 93.1 | 0.0000 |
@@ -123,7 +130,7 @@ From `records/model_calls.jsonl` (every call, including failed ones).
 | examiner | groq:openai/gpt-oss-120b | 32 | 12 | 20 | 4.4 | 0.0000 |
 | examiner | openrouter:google/gemma-4-31b-it:free | 2 | 0 | 2 | 0.6 | 0.0000 |
 | examiner | openrouter:meta-llama/llama-3.3-70b-instruct:free | 1 | 0 | 1 | 0.6 | 0.0000 |
-| examiner | openrouter:openai/gpt-5-mini | 90 | 88 | 2 | 49.2 | 1.3931 |
+| examiner | openrouter:openai/gpt-5-mini | 116 | 114 | 2 | 49.9 | 1.8237 |
 | examiner | openrouter:z-ai/glm-5.3:free | 1 | 0 | 1 | 215.4 | 0.0000 |
 
 ## Routing changes, with reason and measured effect
@@ -147,6 +154,12 @@ the first build of the run.
 | 10 | Larkspur `01a28ffc` (19 Dec) | Second builder added in parallel: `ROUTE_BUILDER2=openrouter:deepseek/deepseek-v4-flash` (then qwen3-coder); the gate's own checks pick the better candidate per attempt | Run `01a28f5c` lost ~25 minutes to rebuilds that failed their gate; a second, independent candidate per attempt should pass sooner (`scripts/test_builders.py`: all candidates compile a builder-sized task) | DeepSeek's candidate was chosen in most attempts (ledger: `chosen of 2`); the first build passed 22/23 on the made-up checks, but its `gather()` read only the ticket on live data (12 of 12 live samples were "gather read almost nothing"); later builds 18–28 of 33–40; score **60** |
 | 11 | Larkspur `01a29031` (19 Dec) | Second builder switched off again (Gemini only) | Change 10's measured effect: the made-up checks preferred code that could not read real records | Every `implement` from `gemini:gemini-2.5-flash` (`chosen of 1`); learning rebuild 26/32 then 16–19/34–36; change build 29/47, then 19/27 released (`built_below_target`) at 22:05; score **69** |
 | 12 | Larkspur `01a29031` (19 Dec) | `GATE_FLOOR` lowered from 0.6 to 0.5 (in `.env`, mid-run) | A build with no unsafe failure that passes half its checks does more good live than a safe-mode version that holds every request | The change rebuild 1.1.1 (19/27 = 70%, no unsafe failure) was released under the existing rule; no release in this run relied on the lower floor (`gate/`: floor 0.5 recorded) |
+
+Run `01a29073` (score 59) used the routes of changes 11 and 12 with no further change: every
+build except one hand-started rebuild failed on an unsafe check, and that rebuild went live five
+minutes after the run closed (CLAIMS gap 36). Its effect on the comparison: same routes, scores
+69 then 59, so the run-to-run variation of the same builder route
+is at least as large as any effect measured for changes 10–12.
 
 Not a routing change, but changed in the same way: after run `01a28e70`, learning mode (hold the
 first live requests, rebuild from their real shapes) was switched off by default

@@ -106,11 +106,20 @@ def _new_epoch(product_id, run_id, expires_at=None):
 
 
 def run_over(product_id) -> bool:
-    """True once the run's world tokens have expired: then the harness makes no more world
-    calls for this product (no redo, no rebuild), as Sim Hours asked."""
+    """True once the run's world tokens have expired, or the world has answered run_ended: then
+    the harness makes no more world calls for this product (no redo, no rebuild)."""
     exp = (store.read_json(store.DATA / "products" / product_id / "run.json", {}) or {}).get("expires_at")
     if not exp:
         return True     # a run recorded without an expiry is an old run: never act on it
+    # A run closes when its shift ends, often well before its tokens expire (run 01a29073 closed
+    # at 23:23, tokens valid to 00:37). Once the live app has heard "run_ended" from the world,
+    # the run is over too: no rebuild or redo after that.
+    try:
+        st = (store.DATA / "products" / product_id / "app_state.json").read_text()
+        if '"run_ended"' in st or "run ended earlier" in st:
+            return True
+    except OSError:
+        pass
     try:
         from datetime import datetime, timezone
         t = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))

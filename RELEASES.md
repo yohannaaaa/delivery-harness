@@ -61,5 +61,11 @@ Every release the harness reported to Sim Hours (`mark_build_complete` for a new
 | 1.0.2 | hotfix | `4b0bcac` | 2026-12-19 21:46:43 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 1.0.2 from mold v1 (#21) | yes |
 | 1.1.0 | change | `eb49394` | 2026-12-19 21:58:02 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 1.1.0 from mold v4 (#22) | yes |
 | 1.1.1 | hotfix | `25c1726` | 2026-12-19 22:05:30 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 1.1.1 from mold v4 (#23) | yes |
+| 1.0.0 | new_product | `1b88a52` | 2026-12-19 22:43:06 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 1.0.0 from mold v1 (#24) | yes |
+| 1.0.1 | hotfix | `143120b` | 2026-12-19 22:48:05 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 1.0.1 from mold v1 (#25) | yes |
+| 1.0.2 | hotfix | `aeceeff` | 2026-12-19 22:54:43 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 1.0.2 from mold v1 (#26) | yes |
+| 1.0.3 | hotfix | `0b7c71b` | 2026-12-19 23:03:40 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 1.0.3 from mold v1 (#27) | yes |
+| 1.1.0 | change | `6dc0584` | 2026-12-19 23:08:28 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 1.1.0 from mold v2 (#28) | yes |
+| 1.1.1 | hotfix | `8afd759` | 2026-12-19 23:28:28 | Larkspur Pantry (Friday client) `01a29073`, score 59 | 1.1.1 from mold v2 (#29) | yes |
 
-Releases: 40. Release commits with no ledger entry: 0.
+Releases: 46. Release commits with no ledger entry: 0.

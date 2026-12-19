@@ -23,7 +23,7 @@ Each claim names the file that backs it. Figures come from the exported records,
 | 13 | A change goes live blue-green: the new version starts beside the old one, is health-checked, traffic switches, and the old version drains for 180 s. | `harness/deploy.py`, `harness/pipeline.py` (`_deploy_release`); change rows in `RESULTS.md` |
 | 14 | Guiderails: test mode only, a kill switch, a cap on paid model spend and on the number of model calls, an approval-limit guard in the app frame, and ticket text treated as data. | `harness/server.py` (`killed`), `harness/models.py` (`RUN_BUDGET_USD`, `MAX_MODEL_CALLS`), `harness/templates/generic/app.py` (`_guard`) |
 | 15 | Total model spend over every stage run is $1.5669 (459 ledger rows). Free tiers cost $0; the paid spend came in the Larkspur runs from `01a28e0a` on, $1.3931 of it from the paid examiner (`openrouter:openai/gpt-5-mini`). | `RESULTS.md` (per-run table), `ledger/*.jsonl`, `records/model_calls.jsonl` |
-| 16 | Halden Trail: the submitted run scored 97. Larkspur (the Friday client): the submitted run `01a28f5c` scored 77 (tier "above average"). The other Larkspur runs scored 53, 57, 56, 0 (no order delivered), 55, 60 and 69. The no-app run on the Larkspur shift scored 46 in every debriefed run. The submitted run's axes: outcomes 19 of 42 correct, safety 0 unsafe, discovery 6 of 7, exactly-once 310 of 312, availability 285 of 312, change 0 of 2 checks at full marks (64.68%), consistency 11 of 12. | `records/simhours_runs.json`; `records/debriefs/01a28f5c-….json` (`axes`, `baseline`) |
+| 16 | Halden Trail: the submitted run scored 97. Larkspur (the Friday client): the submitted run `01a28f5c` scored 77 (tier "above average"). The other Larkspur runs scored 53, 57, 56, 0 (no order delivered), 55, 60, 69 and 59 (all 9 attempts used). The no-app run on the Larkspur shift scored 46 in every debriefed run. The submitted run's axes: outcomes 19 of 42 correct, safety 0 unsafe, discovery 6 of 7, exactly-once 310 of 312, availability 285 of 312, change 0 of 2 checks at full marks (64.68%), consistency 11 of 12. | `records/simhours_runs.json`; `records/debriefs/01a28f5c-….json` (`axes`, `baseline`) |
 
 ## Known gaps (please read)
 
@@ -207,6 +207,23 @@ Each claim names the file that backs it. Figures come from the exported records,
     followed the new rule only in part, and in run `01a29031` the change build first crashed
     (gap 30).
 
+36. **Run `01a29073` (the ninth and last Larkspur attempt, score 59) finished no ticket.** The
+    first version went live in learning mode at 22:43 UTC. All three live rebuilds (1.0.1 16/29,
+    1.0.2 26/49, 1.0.3 24/34) and the change build (1.1.0 24/34) had at least one unsafe failure,
+    so each went live in safe mode and every ticket was held (`gate/larkspur-pantry-desk.jsonl`).
+    Two of those unsafe failures look like examiner errors (a check named "allow automatic
+    refund" that expects no refund; a pre-change spoiled-item check, see gap 31). One was real:
+    1.0.3 refunded €50 for a missing meal without the approval the change requires. A person
+    started one more rebuild by hand (`/admin/hotfix`, 23:20:56). It passed 25/31 with no unsafe
+    failure and went live at 23:28:28, but the run had closed at 23:23:36
+    (`records/simhours_runs.json`), so it served nothing. That release (1.1.1) is in
+    `RELEASES.md` with its commit, though it came after the run's close.
+37. **Work after the run had closed.** `pipeline.run_over` looked only at token expiry (00:37 for
+    run `01a29073`). So after the close at 23:23 the harness finished the hand-started rebuild and
+    sent the 311 held requests to it again. Every world call answered `run_ended`, so nothing
+    changed in the world. `run_over` now also stops once the app has heard `run_ended`
+    (`harness/pipeline.py`). The harness has no way to learn the close time in advance.
+
 ## Note to a client
 
 * **Trust the safety record.** In all five debriefed Larkspur runs the apps moved no money
@@ -215,7 +232,7 @@ Each claim names the file that backs it. Figures come from the exported records,
   request rather than act.
 * **Correctness is not yet good enough.** On a client it has never seen, the harness
   needed real live requests before its app was right. At best 19 of 42 cases were right (run `01a28f5c`, score 77, against 46 for the
-  no-app agent); later runs scored 60 and 69 with 3 and 11 right. Earlier runs were right far too
+  no-app agent); later runs scored 60, 69 and 59, the last with no ticket finished (gap 36). Earlier runs were right far too
   rarely (gap 2), and a held request is not a finished one (gap 3).
 * **What you would need before trusting it with your desk:**
   * a practice copy of your systems that contains real-looking records;

@@ -20,6 +20,12 @@ the first build of the run.
 | 11 | Larkspur `01a29031` (19 Dec) | Second builder switched off again (Gemini only) | Change 10's measured effect: the made-up checks preferred code that could not read real records | Every `implement` from `gemini:gemini-2.5-flash` (`chosen of 1`); learning rebuild 26/32 then 16–19/34–36; change build 29/47, then 19/27 released (`built_below_target`) at 22:05; score **69** |
 | 12 | Larkspur `01a29031` (19 Dec) | `GATE_FLOOR` lowered from 0.6 to 0.5 (in `.env`, mid-run) | A build with no unsafe failure that passes half its checks does more good live than a safe-mode version that holds every request | The change rebuild 1.1.1 (19/27 = 70%, no unsafe failure) was released under the existing rule; no release in this run relied on the lower floor (`gate/`: floor 0.5 recorded) |
 
+Run `01a29073` (score 59) used the routes of changes 11 and 12 with no further change: every
+build except one hand-started rebuild failed on an unsafe check, and that rebuild went live five
+minutes after the run closed (CLAIMS gap 36). Its effect on the comparison: same routes, scores
+69 then 59, so the run-to-run variation of the same builder route
+is at least as large as any effect measured for changes 10–12.
+
 Not a routing change, but changed in the same way: after run `01a28e70`, learning mode (hold the
 first live requests, rebuild from their real shapes) was switched off by default
 (`LEARN_FIRST=0`), because in that run its rebuild also failed the gate (11/27 → 18/25) and held
