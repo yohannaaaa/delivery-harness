@@ -143,6 +143,8 @@ def handle(delivery: dict, ctx) -> dict:
             _retry_later(delivery, ctx, attempt)
             return {"status": "deferred", "summary": "a service is unavailable; nothing done yet, retrying"}
         raise
+    if isinstance(facts, dict):
+        facts.setdefault("delivery_kind", kind)   # lets decide() tell a scheduled job from a ticket
     decision = rules.decide(facts, ctx.policy, _now(delivery))
     key_base = f"{ctx.product_id}:{subj}"
     try:
