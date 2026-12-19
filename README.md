@@ -46,6 +46,7 @@ Offline checks:
 | Command | What it checks |
 |---|---|
 | `python3 tests/test_refund_desk.py` | The Halden template against its holdout checks |
+| `python3 tests/test_frame_idempotency.py` | A refund stays exactly-once when two versions with different code decide the same ticket |
 | `python3 scripts/larkspur_rehearsal.py` | A full AI build on a fake copy of a client's API |
 | `python3 scripts/check_models.py` | The model keys |
 | `python3 scripts/check_paid.py` | Paid routes, with prices |
@@ -55,6 +56,7 @@ Records for review are produced by:
 ```bash
 python3 scripts/export_records.py   # data*/ -> ledger/ conversations/ deliveries/ gate/ records/ (with a secret check)
 python3 scripts/make_docs.py        # RELEASES.md and the tables of RESULTS.md
+python3 scripts/verify_github.py    # every release commit and its issue, asked of GitHub -> records/github_check.json
 ```
 
 ## Registered coding harnesses and models
@@ -75,7 +77,9 @@ Model routes, in order. The next model is used when one fails or is busy.
 | examiner | openrouter:openai/gpt-5-mini → groq:openai/gpt-oss-120b → gemini:gemini-3.5-flash → gemini:gemini-3.1-flash-lite | groq:openai/gpt-oss-120b → gemini:gemini-3.5-flash → gemini:gemini-3.1-flash-lite → openrouter:google/gemma-4-31b-it:free |
 | discovery | openrouter:anthropic/claude-haiku-5.5 → gemini:gemini-2.5-flash → groq:openai/gpt-oss-20b | gemini:gemini-2.5-flash → groq:openai/gpt-oss-20b → gemini:gemini-3.5-flash-lite → openrouter:nvidia/nemotron-3-ultra-550b-a55b:free |
 
-The builder and examiner lists never share a model.
+The builder and examiner lists never share a model. An optional second builder route
+(`ROUTE_BUILDER2`) makes two candidates per attempt and the gate keeps the better one. It was on
+for Larkspur run `01a28ffc` and is off since (see RESULTS.md, routing change 11).
 
 ## Layout
 
@@ -95,13 +99,19 @@ The builder and examiner lists never share a model.
 | `ledger/`, `conversations/`, `deliveries/`, `gate/`, `records/` | Exported run records (see CLAIMS.md) |
 | `data*/` (git-ignored) | Raw runtime state, including order files that hold world tokens |
 
-## Credits
+## Credits and who wrote what
 
-* **Libraries.** The Python standard library only. No third-party code is copied into this
-  repository.
-* **Who wrote the code.** It was written with an AI coding assistant (Claude, Anthropic)
-  working in conversation with me. I chose the design and the routes, ran every Sim Hours run,
-  and reviewed the results. The assistant wrote most of the Python under that direction.
-* **Techniques.** The ideas come from the course brief's sources: holdout checks (McCarthy
-  2026), mutation testing (DeMillo et al. 1978), blue-green release (Fowler 2010), Standard
-  Webhooks, and the IETF Idempotency-Key draft.
+* **Reused code: none.** The harness uses the Python standard library only. No third-party code
+  is copied into this repository. Standard Webhooks signature checking is written from its
+  specification (`harness/server.py`).
+* **Techniques** come from the course brief's sources: holdout checks (McCarthy 2026), mutation
+  testing (DeMillo et al. 1978), blue-green release (Fowler 2010), Standard Webhooks, and the
+  IETF Idempotency-Key draft.
+
+| Part | Who |
+|---|---|
+| Design decisions: stages and routing, which models, the release rule, the separate checks repository, learning mode, when to rebuild, restart or intervene during a run | Yohanna Betsiha (my own) |
+| Harness code (`harness/`, `scripts/`, `tests/`) and these documents | Written with an AI coding assistant (Claude, Anthropic) in conversation with me, under my direction, and reviewed and run by me |
+| Product code in the product repositories (`rules.py`, `plan.json`) | Written by the harness's builder models during the runs (ledger stage `implement`) and committed by the harness. No committed file was edited by hand; the running copies were changed by hand twice (CLAIMS gap 30) |
+| Checks in `delivery-checks` | Written by the harness's examiner models (ledger stage `examine`) |
+| Halden refund-desk template (`harness/templates/refund_desk/`) | Hand-written (with the assistant), not by the harness (CLAIMS gap 1) |

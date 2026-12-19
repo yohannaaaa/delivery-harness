@@ -172,7 +172,7 @@ def _hold(ctx, delivery, why):
     if not any(h.get("request_id") == rid for h in held):
         held.append({"request_id": rid, "kind": delivery.get("kind"),
                      "virtual_now": delivery.get("virtual_now"), "payload": delivery.get("payload"), "why": why})
-        ctx.state.set("held", held[-200:])
+        ctx.state.set("held", held[-2000:])   # run 01a29031: a 200 cap dropped the earliest held requests
 
 
 def _now(delivery):
@@ -194,15 +194,22 @@ def _guard(ctx, step, approved: bool):
 def _run_steps(ctx, steps, key_base, approved=False):
     """Run world-changing steps once each. Returns (results, failed_step_or_None)."""
     out = []
+    seen = {}
     for i, step in enumerate(steps or []):
         tool = step.get("tool")
         if not tool:
             continue
         _guard(ctx, step, approved)
         args = dict(step.get("args") or {})
-        key = f"{key_base}:{i}:{tool}"
+        # The key depends only on the subject, the tool and how many times this decision used that
+        # tool, never on the builder's code: two versions deciding the same ticket send the same key,
+        # so the world refuses a second refund. Run 01a28f5c: rules.py set its own key
+        # ("refund-<ticket>"), which differed from the earlier version's, and LK-15/16 were refunded twice.
+        n = seen.get(tool, 0)
+        seen[tool] = n + 1
+        key = f"{key_base}:{tool}:{n}"
         if not _is_read(tool):
-            args.setdefault("idempotency_key", key)
+            args["idempotency_key"] = key
         done = ctx.state.get(f"step:{key}")
         if done is not None:
             out.append(done); continue

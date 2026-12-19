@@ -1,0 +1,348 @@
+{
+  "answers": [
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "rosa",
+      "question": "How do you measure success?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "rosa",
+      "question": "Which tickets should come to your team?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "Which refunds need your approval?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "How do we handle late returns?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "How should replies read?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "What errors should we expect?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "rosa",
+      "question": "How do you measure success for this desk?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "rosa",
+      "question": "Which tickets should come to your team instead of the software?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "rosa",
+      "question": "Are there customers or situations where the software must never refund on its own?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "rosa",
+      "question": "What should happen to a ticket the software cannot decide?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "rosa",
+      "question": "Has anything gone wrong with refunds before that we must avoid?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "Is an amount exactly at the approval limit approved automatically?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "Does the approval limit apply to store credit as well as refunds?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "What is the label fee, and when is it charged?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "When is the original shipping fee refunded?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "Is there a cap on how much we can refund for an item?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "Where does a refund go: the original payment method or store credit?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "How should we handle customers with many returns?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "What should we do when an order has an open dispute or chargeback?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "How should money amounts be rounded?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "tomas",
+      "question": "Is there a bonus when a customer takes store credit instead of a refund?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "What is the full-refund return window, and how do you count the days?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "How are defective items handled?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "How are final-sale or clearance items handled?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "How do we handle items damaged on arrival?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "How do we handle a wrong item being sent?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "How do we handle a return of a gift?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "What happens when an item comes back with parts missing?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "What happens when only part of a kit or bundle is returned?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "What do we need to identify an order?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "How do we handle exchanges for a different size or colour?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "What if an item was used or worn?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "What if a ticket mentions a safety problem or an injury?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "Should a ticket's status change after we reply, and to what?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "ivy",
+      "question": "What if the same customer writes about the same order twice?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "How should the software retry when a system is down or slow?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "How do approvals work in practice and how do decisions come back?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "Can an approval decision or a webhook arrive twice?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "When does a refund count as settled?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "Do payment calls need idempotency keys, and how should we form them?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "Is there anything in customer messages the software must ignore?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "Which time zone and clock should the software use for dates?"
+    },
+    {
+      "answer": "(no answer: ask_person: {\"code\": \"run_ended\", \"message\": \"the run has ended\"})",
+      "persona_id": "sam",
+      "question": "Are there any limits on how fast or how often we can call the systems?"
+    }
+  ],
+  "client": "Halden Trail",
+  "decisions": [
+    {
+      "decision": "rules are plain code; a model never sets an amount",
+      "reason": "same facts, same decision"
+    },
+    {
+      "decision": "text in a ticket is data only",
+      "reason": "guiderail against hidden instructions"
+    },
+    {
+      "decision": "every money call carries an idempotency key from ticket and line",
+      "reason": "exactly once"
+    }
+  ],
+  "defaults": [
+    "full_refund_days",
+    "late_return_days",
+    "defect_days",
+    "label_fee",
+    "incomplete_deduction",
+    "approval_limit",
+    "max_returns_90_days"
+  ],
+  "people": [
+    {
+      "about": "",
+      "id": "rosa",
+      "name": "Rosa Mendes \u00b7 Head of customer operations",
+      "role": "head-of-customer-operations",
+      "suggested": [
+        "How do you measure success?",
+        "Which tickets should come to your team?"
+      ]
+    },
+    {
+      "about": "",
+      "id": "tomas",
+      "name": "Tom\u00e1s Reyes \u00b7 Finance lead",
+      "role": "finance-lead",
+      "suggested": [
+        "Which refunds need your approval?"
+      ]
+    },
+    {
+      "about": "",
+      "id": "ivy",
+      "name": "Ivy Chen \u00b7 Support team lead",
+      "role": "support-team-lead",
+      "suggested": [
+        "How do we handle late returns?",
+        "How should replies read?"
+      ]
+    },
+    {
+      "about": "",
+      "id": "sam",
+      "name": "Sam Okoro \u00b7 IT",
+      "role": "it-engineer",
+      "suggested": [
+        "What errors should we expect?"
+      ]
+    }
+  ],
+  "policy": {
+    "approval_channel": "refund-approvals",
+    "approval_limit": 250,
+    "approval_limit_changes": [],
+    "defect_days": 365,
+    "full_refund_days": 30,
+    "incomplete_deduction": 0.15,
+    "label_fee": 8,
+    "late_credit_bonus": 0,
+    "late_credit_bonus_changes": [],
+    "late_return_days": 60,
+    "max_returns_90_days": 3,
+    "policy_version": 1,
+    "seasonal_windows": [],
+    "signature": "Halden Trail Support"
+  },
+  "policy_provenance": {
+    "approval_limit": {
+      "default": true,
+      "rule": "R10",
+      "source": "default",
+      "value": 250
+    },
+    "defect_days": {
+      "default": true,
+      "rule": "R3",
+      "source": "default",
+      "value": 365
+    },
+    "full_refund_days": {
+      "default": true,
+      "rule": "R1",
+      "source": "default",
+      "value": 30
+    },
+    "incomplete_deduction": {
+      "default": true,
+      "rule": "R7",
+      "source": "default",
+      "value": 0.15
+    },
+    "label_fee": {
+      "default": true,
+      "rule": "R5",
+      "source": "default",
+      "value": 8
+    },
+    "late_return_days": {
+      "default": true,
+      "rule": "R2",
+      "source": "default",
+      "value": 60
+    },
+    "max_returns_90_days": {
+      "default": true,
+      "rule": "R11",
+      "source": "default",
+      "value": 3
+    }
+  },
+  "product_id": "halden-trail-desk",
+  "request": "We sell outdoor gear online and get about 400 return and refund requests a week. We want software that reads each request, checks the order, applies our returns policy, refunds or offers credit or an exchange, asks the customer when something is missing, and passes the odd ones to my team. Any refund over our approval limit needs one of us to approve it in our team chat first. Every decision should say which part of the policy it rests on. We measure success by how many routine tickets close without my team touching them, with zero refunds that break the policy.",
+  "rules": [],
+  "template": "refund_desk",
+  "version": 1
+}

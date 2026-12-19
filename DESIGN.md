@@ -92,14 +92,21 @@ The route history, with reasons and measured effects, is in RESULTS.md.
 
 * Money cases run twice, and two different decisions fail the case as unsafe.
 * Any unsafe failure, or a problem in the practice dry run, sends the build to safe mode.
-* Otherwise a version is released at ≥ 80% (`GATE_MIN_PASS`), or at ≥ 60% (`GATE_FLOOR`) if
-  every failure is a safe one.
+* Otherwise a version is released at ≥ 80% (`GATE_MIN_PASS`), or at ≥ `GATE_FLOOR` (0.6 by
+  default, 0.5 in `.env` from run `01a29031`) if every failure is a safe one.
 * A **safe-mode** version reads and holds every request and moves no money.
 * Up to 4 builder attempts. After failed attempts 1 and 2, the examiner re-reads its failing
   cases against the mold (stage `examine-review`, still without seeing the code) and may
   correct or drop a case it got wrong. Revisions are saved in the checks repository.
 * For a released version, planted bugs (flipped comparisons, changed policy numbers) are run
   against the cases and recorded in `mutation.json`.
+* **Checks on real requests.** Once the live app has recorded real requests, the examiner also
+  writes checks on them (`ai_build.examine_real`). It sees each request's raw records (ticket,
+  order, payments) and states the correct effects. The gate replays those records through the
+  app's own `gather()` (`ai_build.gate_real`), which tests how the app reads real data, not only
+  its decisions. Requests from before a change order are left out of a change build's checks.
+* Read tools and harness tools are never graded as calls. Only reply phrases that the people
+  or the policy pages actually used are graded.
 
 ## Deployment and the traffic channel
 
@@ -108,14 +115,15 @@ The route history, with reasons and measured effects, is in RESULTS.md.
   version for 180 s** before stopping it. A request that started on the old version
   finishes there.
 * **Deliveries.** `server.deliver` reads the live version once per request and forwards to
-  it. If the app has not answered by `DELIVER_TIMEOUT` (30 s), it answers `deferred` and the
+  it. If the app has not answered by `DELIVER_TIMEOUT` (20 s), it answers `deferred` and the
   app keeps working. Each delivery is recorded in `deliveries/` with its request id, the
   version that served it, its status and its time.
 * **Repeats.** A repeated `request_id` returns the first result. Webhooks are de-duplicated
   on their id.
 * **Inside the app** (the frame `harness/templates/generic/app.py`):
-  * Every money and write call carries an idempotency key built from product, subject, step
-    and tool.
+  * Every money and write call carries an idempotency key built from product, subject, tool
+    and how many times the decision used that tool. The frame always overwrites any key the
+    built code sets, so two versions deciding the same ticket send the same key (CLAIMS gap 34).
   * Money above the approval limit is blocked unless it waits for `approval.decided`.
   * Ticket text is only ever data.
 
@@ -134,10 +142,15 @@ Deliveries keep flowing to the old version until the switch, and nothing is drop
 per-product lock stops a rebuild and a change from deploying over each other. The newest mold
 and the highest version number always win.
 
-**Live rebuilds.** While a run is live, the frame keeps samples of real requests and the
-problems it meets. `pipeline.watch_live` can rebuild from those real shapes (at most 3
-times per run). After any new version it redoes every request the app had held. It stops
-when the run's tokens expire.
+**Learning and live rebuilds.** When the practice copy has no records (after a
+`practice_reset`), the first version runs in **learning mode**. It reads real requests, keeps
+varied samples (at most 4 of a kind; the full record is fetched by following the ids in the
+ticket), holds each request, and answers `deferred`. `pipeline.watch_live` rebuilds from those
+samples once at least 4 kinds have been seen (at most 3 live rebuilds per run). After any new
+version it redoes every held request, under an id that carries the version, so the redo is a
+new request and not a repeat. A rebuild that fails its gate never replaces a version that
+passed. Watching stops when the run's tokens expire, and any `run_ended` answer stops all calls
+with that token.
 
 ## Repositories and identity
 

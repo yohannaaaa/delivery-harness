@@ -19,23 +19,29 @@ Score from `records/simhours_runs.json` (Sim Hours `endpoint_runs`). Stage runs,
 | Larkspur Pantry (Friday client) `01a28dda`, score 53 | 37 | 550.1 | 148971 | 72575 | 0.0000 | 311 | 0.01 | 311 | 0 |
 | Larkspur Pantry (Friday client) `01a28e0a`, score 57 | 59 | 2876.3 | 376554 | 217536 | 0.0703 | 275 | 13.80 | 159 | 116 |
 | Larkspur Pantry (Friday client) `01a28e70`, score 56 | 32 | 3286.8 | 298631 | 232169 | 0.2847 | 308 | 4.55 | 308 | 0 |
+| Halden Trail `01a28f11`, score 0 | 4 | 51.5 | 0 | 0 | 0.0000 | 0 | - | 0 | 0 |
+| Larkspur Pantry (Friday client) `01a28f11`, score 55 | 21 | 1079.2 | 163711 | 161416 | 0.1912 | 299 | 30.00 | 298 | 1 |
+| Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 55 | 1601.2 | 389878 | 237592 | 0.2562 | 307 | 14.29 | 181 | 126 |
+| Larkspur Pantry (Friday client) `01a28ffc`, score 60 | 73 | 4566.0 | 747067 | 552791 | 0.3769 | 310 | 1.36 | 309 | 1 |
+| Larkspur Pantry (Friday client) `01a29031`, score 69 | 75 | 1715.9 | 621184 | 362377 | 0.3875 | 309 | 2.56 | 283 | 26 |
 | `check-run_id` (not a Sim Hours run) | 8 | 14.1 | 0 | 0 | 0.0000 | 0 | - | 0 | 0 |
 
-Total model cost over all stage runs in `ledger/`: **$0.3551**.
+Total model cost over all stage runs in `ledger/`: **$1.5669**.
 
 ## Per stage (all runs)
 
 | Stage | Runs | OK | Seconds total | Seconds mean | Tokens in | Tokens out | Cost (USD) |
 |---|---|---|---|---|---|---|---|
-| analyse | 22 | 22 | 1564.0 | 71.1 | 49987 | 53720 | 0.0190 |
-| deploy | 25 | 25 | 7.9 | 0.3 | 0 | 0 | 0.0000 |
-| evaluate | 56 | 16 | 1147.6 | 20.5 | 0 | 0 | 0.0000 |
-| examine | 16 | 16 | 1642.1 | 102.6 | 154586 | 219445 | 0.2693 |
-| examine-review | 20 | 20 | 840.8 | 42.0 | 131849 | 37810 | 0.0389 |
-| implement | 58 | 57 | 2500.3 | 43.1 | 585416 | 246385 | 0.0000 |
-| pipeline | 3 | 0 | 0.0 | 0.0 | 0 | 0 | 0.0000 |
-| plan | 17 | 17 | 530.8 | 31.2 | 143735 | 70283 | 0.0279 |
-| release-commit | 14 | 14 | 60.8 | 4.3 | 0 | 0 | 0.0000 |
+| analyse | 34 | 34 | 2661.2 | 78.3 | 125092 | 127843 | 0.0636 |
+| deploy | 40 | 40 | 12.7 | 0.3 | 0 | 0 | 0.0000 |
+| evaluate | 103 | 24 | 1433.6 | 13.9 | 0 | 0 | 0.0000 |
+| examine | 35 | 35 | 4262.9 | 121.8 | 373452 | 605029 | 1.0701 |
+| examine-real | 9 | 9 | 234.7 | 26.1 | 67052 | 39312 | 0.0933 |
+| examine-review | 45 | 45 | 1384.0 | 30.8 | 324800 | 116209 | 0.2297 |
+| implement | 124 | 117 | 6388.5 | 51.5 | 1755213 | 921588 | 0.0766 |
+| pipeline | 4 | 0 | 0.0 | 0.0 | 0 | 0 | 0.0000 |
+| plan | 37 | 37 | 795.2 | 21.5 | 341804 | 131838 | 0.0336 |
+| release-commit | 28 | 28 | 135.5 | 4.8 | 0 | 0 | 0.0000 |
 
 ## Per change order and live rebuild
 
@@ -61,10 +67,21 @@ Time is from the first ledger entry of the order (its start: entry time minus it
 | hotfix-larkspur-pantry-desk-1.1.3 | Larkspur Pantry (Friday client) `01a28e0a`, score 57 | 12-19 13:14:38 | never | - | 0.0703 | - | not released |
 | hotfix-larkspur-pantry-desk-1.0.1 | Larkspur Pantry (Friday client) `01a28e70`, score 56 | 12-19 13:39:58 | 12-19 14:08:30 | 28.5 | 0.1304 | 18/25 | safe_mode |
 | larkspur-change-1 | Larkspur Pantry (Friday client) `01a28e70`, score 56 | 12-19 13:56:13 | never | - | 0.0082 | - | order failed (see ledger note) |
+| hotfix-larkspur-pantry-desk-1.0.1 | Larkspur Pantry (Friday client) `01a28f11`, score 55 | 12-19 16:36:08 | 12-19 16:38:42 | 2.6 | 0.0413 | 25/30 | built |
+| hotfix-larkspur-pantry-desk-1.0.1 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 12-19 17:41:10 | 12-19 17:45:36 | 4.4 | 0.0559 | 12/23 | safe_mode |
+| hotfix-larkspur-pantry-desk-1.0.2 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 12-19 17:48:50 | 12-19 17:53:17 | 4.4 | 0.0574 | 20/32 | safe_mode |
+| larkspur-change-1 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 12-19 17:58:18 | 12-19 18:03:44 | 5.4 | 0.0553 | 28/28 | built |
+| hotfix-larkspur-pantry-desk-1.1.1 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 12-19 18:11:52 | 12-19 18:15:04 | 3.2 | 0.0479 | 26/30 | safe_mode |
+| hotfix-larkspur-pantry-desk-1.0.1 | Larkspur Pantry (Friday client) `01a28ffc`, score 60 | 12-19 20:34:50 | never | - | 0.1327 | - | not released |
+| larkspur-change-1 | Larkspur Pantry (Friday client) `01a28ffc`, score 60 | 12-19 20:50:47 | 12-19 21:11:22 | 20.6 | 0.1889 | 24/33 | safe_mode |
+| hotfix-larkspur-pantry-desk-1.0.1 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 12-19 21:30:56 | 12-19 21:35:00 | 4.1 | 0.0581 | 26/32 | safe_mode |
+| hotfix-larkspur-pantry-desk-1.0.2 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 12-19 21:37:35 | 12-19 21:46:43 | 9.1 | 0.0786 | 19/34 | safe_mode |
+| larkspur-change-1 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 12-19 21:47:10 | 12-19 21:58:02 | 10.9 | 0.1435 | 29/47 | safe_mode (second attempt; first crashed, see ledger) |
+| hotfix-larkspur-pantry-desk-1.1.1 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 12-19 22:01:23 | 12-19 22:05:30 | 4.1 | 0.0600 | 19/27 | built_below_target |
 
 ## Per delivery
 
-The app processes have no model client (`harness/templates/*` and `harness/app_runtime.py` import no model code), so serving a delivery costs $0 in model calls. Shown here: the run's build cost spread over its deliveries, and how long the front door took to answer (`seconds` in `deliveries/`). The answer is capped by the front door's deadline guard (50 s until run 3, 30 s from run 3 on).
+The app processes have no model client (`harness/templates/*` and `harness/app_runtime.py` import no model code), so serving a delivery costs $0 in model calls. Shown here: the run's build cost spread over its deliveries, and how long the front door took to answer (`seconds` in `deliveries/`). The answer is capped by the front door's deadline guard (`DELIVER_TIMEOUT` in `harness/server.py`): 50 s in Larkspur runs `01a28dda` and `01a28e0a`, 30 s from run `01a28e70`, 20 s from run `01a28ffc`.
 
 | Run | Deliveries | Build cost / delivery (USD) | p50 s | p95 s | Max s |
 |---|---|---|---|---|---|
@@ -77,8 +94,12 @@ The app processes have no model client (`harness/templates/*` and `harness/app_r
 | Larkspur Pantry (Friday client) `01a28dda`, score 53 | 311 | 0.00000 | 0.01 | 0.01 | 0.01 |
 | Larkspur Pantry (Friday client) `01a28e0a`, score 57 | 275 | 0.00026 | 13.80 | 50.00 | 50.01 |
 | Larkspur Pantry (Friday client) `01a28e70`, score 56 | 308 | 0.00092 | 4.55 | 30.00 | 30.00 |
+| Larkspur Pantry (Friday client) `01a28f11`, score 55 | 299 | 0.00064 | 30.00 | 30.00 | 30.06 |
+| Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 307 | 0.00083 | 14.29 | 30.00 | 30.00 |
+| Larkspur Pantry (Friday client) `01a28ffc`, score 60 | 310 | 0.00122 | 1.36 | 6.27 | 20.00 |
+| Larkspur Pantry (Friday client) `01a29031`, score 69 | 309 | 0.00125 | 2.56 | 9.90 | 20.00 |
 
-Stages in `records/model_calls.jsonl`: analyse, examine, examine-review, implement, plan; 21 calls carry no stage: they are the key and route tests of `scripts/check_models.py` and `scripts/check_paid.py`, made between runs.
+Stages in `records/model_calls.jsonl`: analyse, examine, examine-real, examine-review, implement, plan; 21 calls carry no stage: they are the key and route tests of `scripts/check_models.py` and `scripts/check_paid.py`, made between runs.
 
 ## Model calls by route
 
@@ -86,14 +107,15 @@ From `records/model_calls.jsonl` (every call, including failed ones).
 
 | Role | Provider:model | Calls | OK | Failed | Seconds mean | Cost (USD) |
 |---|---|---|---|---|---|---|
-| builder | gemini:gemini-2.5-flash | 82 | 68 | 14 | 8.3 | 0.0000 |
+| builder | gemini:gemini-2.5-flash | 178 | 158 | 20 | 9.6 | 0.0000 |
 | builder | gemini:gemini-3.5-flash-lite | 7 | 2 | 5 | 4.5 | 0.0000 |
-| builder | openrouter:anthropic/claude-haiku-5.5 | 30 | 10 | 20 | 56.2 | 0.0279 |
+| builder | openrouter:anthropic/claude-haiku-5.5 | 34 | 13 | 21 | 58.9 | 0.0509 |
 | builder | openrouter:nvidia/nemotron-3-ultra-550b-a55b:free | 2 | 2 | 0 | 202.3 | 0.0000 |
+| builder2 | openrouter:deepseek/deepseek-v4-flash | 14 | 14 | 0 | 87.6 | 0.0593 |
 | discovery | gemini:gemini-2.5-flash | 41 | 25 | 16 | 2.8 | 0.0000 |
 | discovery | gemini:gemini-3.5-flash-lite | 9 | 2 | 7 | 2.1 | 0.0000 |
 | discovery | gemini:gemini-3.7-flash | 3 | 0 | 3 | 42.7 | 0.0000 |
-| discovery | openrouter:anthropic/claude-haiku-5.5 | 6 | 6 | 0 | 21.6 | 0.0190 |
+| discovery | openrouter:anthropic/claude-haiku-5.5 | 22 | 22 | 0 | 18.9 | 0.0636 |
 | discovery | openrouter:nvidia/nemotron-3-ultra-550b-a55b:free | 2 | 2 | 0 | 156.2 | 0.0000 |
 | examiner | gemini:gemini-3.1-flash-lite | 15 | 15 | 0 | 3.9 | 0.0000 |
 | examiner | gemini:gemini-3.5-flash | 18 | 10 | 8 | 93.1 | 0.0000 |
@@ -101,7 +123,7 @@ From `records/model_calls.jsonl` (every call, including failed ones).
 | examiner | groq:openai/gpt-oss-120b | 32 | 12 | 20 | 4.4 | 0.0000 |
 | examiner | openrouter:google/gemma-4-31b-it:free | 2 | 0 | 2 | 0.6 | 0.0000 |
 | examiner | openrouter:meta-llama/llama-3.3-70b-instruct:free | 1 | 0 | 1 | 0.6 | 0.0000 |
-| examiner | openrouter:openai/gpt-5-mini | 20 | 18 | 2 | 51.3 | 0.3081 |
+| examiner | openrouter:openai/gpt-5-mini | 90 | 88 | 2 | 49.2 | 1.3931 |
 | examiner | openrouter:z-ai/glm-5.3:free | 1 | 0 | 1 | 215.4 | 0.0000 |
 
 ## Routing changes, with reason and measured effect
@@ -120,11 +142,17 @@ the first build of the run.
 | 5 | Larkspur `01a28e0a` (19 Dec) | No route change; discovery question bank, crash feedback to the builder, 4 builder attempts | Fix the causes found in run `01a28dda` | First build 6/20 → 6/20 → 9/20 → 16/20 (released at 80%); 54 questions, 5 of 7 hidden requirements found; score 57 |
 | 6 | Larkspur `01a28e0a`, change order (19 Dec) | The examiner call fell back to `gemini:gemini-3.1-flash-lite` after Groq answered HTTP 400 and Gemini 3.5 Flash timed out at 240 s; the coverage re-ask then went to Groq (`records/model_calls.jsonl`, 12:07–12:12 UTC) | Busy free tiers | The checks required whole sentences nobody at the client had said (`gate/larkspur-pantry-desk.jsonl`, version 1.1.0: every failure is `reply does not contain …`): 0/15 on all four attempts → safe mode. Gate fixed (only phrases the people or policy used are graded); the rebuild 1.1.2 passed 9/10 |
 | 7 | Larkspur `01a28e70` (19 Dec) | Paid routes added first: builder `openrouter:anthropic/claude-haiku-5.5`, examiner `openrouter:openai/gpt-5-mini`, discovery `openrouter:anthropic/claude-haiku-5.5`; a spend cap (`RUN_BUDGET_USD`, set in `.env`, which is not in the repository) | Free examiners wrote weak or invented checks (change 6); a stronger examiner and a cap on spend | Examiner wrote 33 checks (run `01a28e0a`: 20); first build 17/33 → 20/33 → 24/33 → 29/33. Every accepted `implement` still came from `gemini:gemini-2.5-flash`: Claude Haiku's code calls failed (see `records/model_calls.jsonl`). One failed money check was unsafe, so the build went live in safe mode; score 56. Paid spend in the run: see the per-run table |
+| 8 | Larkspur `01a28f11-aeeb` (19 Dec) | Builder and discovery on OpenRouter asked to reason briefly (`reasoning.effort: low`); paid output allowance doubled; then **builder first route switched back to `gemini:gemini-2.5-flash`** (Claude Haiku second) by a mid-run restart | In `01a28e70` Haiku returned empty code 8 of 8 times; `scripts/test_builders.py` showed all four candidates can write the code on a short task (`records/builder_trials.jsonl`). In this run Haiku's first build answer ran to the 32,000-token cap and did not parse | After the switch every `implement` came from Gemini; first build 21/28 → 26/28 (released), and the rebuild from live data passed 25/30 on attempt 1 and went live as built code (`gate/`, `ledger/`) |
+| 9 | Larkspur `01a28f5c` (19 Dec) | Same routes as change 8; gate grades write tools only; redo ids carry the version | Fix the failures found in runs `01a28f11-aeeb` and `01a28f5c` (see CLAIMS gaps 27–29) | First build 19/23 (safe mode, learning); rebuilds from live data 12/23 → 11/23 and 17/32 → 20/32 (safe mode, real bugs caught); **change order 23/29 → 22/29 → 28/28, live as built code at 18:03**; score **77** (`records/simhours_runs.json`) |
+| 10 | Larkspur `01a28ffc` (19 Dec) | Second builder added in parallel: `ROUTE_BUILDER2=openrouter:deepseek/deepseek-v4-flash` (then qwen3-coder); the gate's own checks pick the better candidate per attempt | Run `01a28f5c` lost ~25 minutes to rebuilds that failed their gate; a second, independent candidate per attempt should pass sooner (`scripts/test_builders.py`: all candidates compile a builder-sized task) | DeepSeek's candidate was chosen in most attempts (ledger: `chosen of 2`); the first build passed 22/23 on the made-up checks, but its `gather()` read only the ticket on live data (12 of 12 live samples were "gather read almost nothing"); later builds 18–28 of 33–40; score **60** |
+| 11 | Larkspur `01a29031` (19 Dec) | Second builder switched off again (Gemini only) | Change 10's measured effect: the made-up checks preferred code that could not read real records | Every `implement` from `gemini:gemini-2.5-flash` (`chosen of 1`); learning rebuild 26/32 then 16–19/34–36; change build 29/47, then 19/27 released (`built_below_target`) at 22:05; score **69** |
+| 12 | Larkspur `01a29031` (19 Dec) | `GATE_FLOOR` lowered from 0.6 to 0.5 (in `.env`, mid-run) | A build with no unsafe failure that passes half its checks does more good live than a safe-mode version that holds every request | The change rebuild 1.1.1 (19/27 = 70%, no unsafe failure) was released under the existing rule; no release in this run relied on the lower floor (`gate/`: floor 0.5 recorded) |
 
 Not a routing change, but changed in the same way: after run `01a28e70`, learning mode (hold the
 first live requests, rebuild from their real shapes) was switched off by default
 (`LEARN_FIRST=0`), because in that run its rebuild also failed the gate (11/27 → 18/25) and held
-requests stayed held.
+requests stayed held. It was switched on again for run `01a28f11-aeeb` (`LEARN_FIRST=5` in `.env`)
+once the builder route was fixed; there the rebuild from five real requests passed 25/30.
 
 ## Time and cost notes
 

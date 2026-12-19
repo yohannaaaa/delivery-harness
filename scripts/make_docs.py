@@ -127,7 +127,7 @@ def results_tables():
     gates = []
     for p in products():
         gates += jl(f"gate/{p}.jsonl")
-    from datetime import datetime
+    from datetime import datetime, timezone
     def ts(x):
         return datetime.fromisoformat(x.replace("Z", "+00:00"))
     orders = defaultdict(list)
@@ -144,13 +144,17 @@ def results_tables():
             ver = oid.rsplit("-", 1)[-1]
         g = [x for x in gates if x.get("run_id") == rid and x.get("version") == ver] if ver else []
         gtxt = f"{g[-1].get('passed')}/{g[-1].get('total')}" if g else "-"
-        if any(r["stage"] == "pipeline" and r.get("outcome") != "ok" for r in rs):
+        failed = any(r["stage"] == "pipeline" and r.get("outcome") != "ok" for r in rs)
+        if failed and not dep:
             rel = "order failed (see ledger note)"
+        elif failed:
+            # the first attempt crashed (ledger stage `pipeline`); the order was run again and went live
+            rel = ((g[-1].get("released") or "released") if g else "released") + " (second attempt; first crashed, see ledger)"
         elif not dep:
             rel = "not released"
         else:
             rel = (g[-1].get("released") or "released") if g else "released"
-        out.append(f"| {oid} | {run_label(rid)} | {datetime.utcfromtimestamp(start).strftime('%m-%d %H:%M:%S')} | "
+        out.append(f"| {oid} | {run_label(rid)} | {datetime.fromtimestamp(start, timezone.utc).strftime('%m-%d %H:%M:%S')} | "
                    f"{dep[-1]['t'][5:19].replace('T', ' ') if dep else 'never'} | "
                    f"{fmt((live - start) / 60, 1) if live else '-'} | {fmt(sum(r.get('cost_usd') or 0 for r in rs), 4)} | {gtxt} | {rel} |")
     out.append("")
@@ -159,7 +163,7 @@ def results_tables():
             "The app processes have no model client (`harness/templates/*` and `harness/app_runtime.py` import no "
             "model code), so serving a delivery costs $0 in model calls. Shown here: the run's build cost spread over "
             "its deliveries, and how long the front door took to answer (`seconds` in `deliveries/`). The answer is "
-            "capped by the front door's deadline guard (50 s until run 3, 30 s from run 3 on).", "",
+            "capped by the front door's deadline guard (`DELIVER_TIMEOUT` in `harness/server.py`): 50 s in Larkspur runs `01a28dda` and `01a28e0a`, 30 s from run `01a28e70`, 20 s from run `01a28ffc`.", "",
             "| Run | Deliveries | Build cost / delivery (USD) | p50 s | p95 s | Max s |", "|---|---|---|---|---|---|"]
     for rid in sorted(dels, key=lambda k: (RUNS.get(k) or {}).get("started_at", "z")):
         ds = dels[rid]

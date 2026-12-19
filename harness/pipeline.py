@@ -326,6 +326,19 @@ def _safe_hotfix_locked(order, mold, version, live):
         set_state(order["order_id"], "failed", note=repr(e)[:300])
 
 
+def _change_time(pid):
+    """Virtual time at which the latest change order of this product's run arrived, if any."""
+    rid, out = run_of(pid), ""
+    for f in (store.DATA / "orders").glob("*.json"):
+        try:
+            o = json.loads(f.read_text())
+        except Exception:
+            continue
+        if o.get("product_id") == pid and o.get("kind") == "change" and o.get("run_id") == rid:
+            out = max(out, str(o.get("virtual_now") or ""))
+    return out
+
+
 def _released_as(pid, version):
     """How the gate released a version in this run: built, built_below_target or safe_mode."""
     rid, out = run_of(pid), None
@@ -355,7 +368,7 @@ def _build_gate_deploy_locked(order, world, mold, version, previous):
         if out is None:
             return
         vdir, commit, build_info = out
-        if order.get("kind") == "hotfix" and "SAFE MODE" in str(build_info.get("note", "")) \
+        if order.get("kind") == "hotfix" and _released_as(pid, version) == "safe_mode" \
                 and previous and _released_as(pid, previous) in ("built", "built_below_target"):
             # a rebuild that failed its gate must not replace a live version that passed its own
             # (Larkspur run 01a28f5c: a third live rebuild could have replaced 1.1.0, 28/28)
@@ -541,7 +554,11 @@ def _ai_build(order, world, mold, version, previous):
             # quantities, a missed "no photo", the customer's figure used as the amount)
             tr = time.time(); rt = ab.new_tot()
             try:
-                real_holder["cases"] = ab.examine_real(mold, live, rt, {**ctx, "stage": "examine-real"}, catalog=catalog)
+                # a change applies from the moment it arrived: requests recorded before it were
+                # right under the earlier rules, so they are not judged by the new ones
+                since = _change_time(pid)
+                usable_live = [x for x in live if not since or str((x.get("delivery") or {}).get("virtual_now") or "") >= since]
+                real_holder["cases"] = ab.examine_real(mold, usable_live, rt, {**ctx, "stage": "examine-real"}, catalog=catalog)
                 ledger(pid, order, "examine-real", tr, "ok", harness="delivery-harness/ai_build.examine_real",
                        model=rt["model"], tokens_in=rt["tokens_in"], tokens_out=rt["tokens_out"], cost_usd=rt["cost"],
                        note=f"{len(real_holder['cases'])} cases on real recorded requests")

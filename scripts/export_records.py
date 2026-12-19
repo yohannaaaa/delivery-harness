@@ -122,6 +122,11 @@ def main():
             prod = mdir.parent.name
             rid = rid or (json.loads((mdir.parent / "run.json").read_text()).get("run_id")
                           if (mdir.parent / "run.json").exists() else FOLDER_RUN.get((src, prod), src))
+            if rid == "unknown" and (mdir.parent / "deploy.json").exists():
+                # archived with no run id: the first release time places it inside its Sim Hours run
+                hist = json.loads((mdir.parent / "deploy.json").read_text()).get("history") or []
+                if hist:
+                    rid = label_run({"t": hist[0].get("t", "")}, prod, runs).get("run_id") or "unknown"
             dest = ROOT / "conversations" / prod / "molds" / str(rid)
             dest.mkdir(parents=True, exist_ok=True)
             for m in mdir.glob("*.json"):

@@ -1,0 +1,77 @@
+{
+ "product": "larkspur-pantry-desk",
+ "version": "1.0.0",
+ "run_id": "01a28ffc-0cc5-760a-b4fe-696b2942d882",
+ "checks_repo_commit": "71ddd651f8e4bf3ce8a9db8f646b2b36a055ca4c",
+ "checks_repo_message": "larkspur-pantry-desk 1.0.0: checks, gate and mutation record (run 01a28ffc-0cc5-760a-b4fe-696b2942d882)",
+ "caught": 8,
+ "mutants": 8,
+ "details": [
+  {
+   "kind": "compare",
+   "bug": "line 250: Gt flipped",
+   "caught": true,
+   "caught_by": [
+    "C9"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 296: Gt flipped",
+   "caught": true,
+   "caught_by": [
+    "C9"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 447: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C9"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 522: GtE flipped",
+   "caught": true,
+   "caught_by": [
+    "C9"
+   ]
+  },
+  {
+   "kind": "compare",
+   "bug": "line 939: Gt flipped",
+   "caught": true,
+   "caught_by": [
+    "C7",
+    "C9"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "refund_approval_threshold: 30000 -> 60000",
+   "caught": true,
+   "caught_by": [
+    "C9"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "missing_item_claim_window: 7 -> 14",
+   "caught": true,
+   "caught_by": [
+    "C9",
+    "C12"
+   ]
+  },
+  {
+   "kind": "policy",
+   "bug": "_learn: 5 -> 10",
+   "caught": true,
+   "caught_by": [
+    "C9"
+   ]
+  }
+ ]
+}

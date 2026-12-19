@@ -332,6 +332,14 @@ def static_check(code: str) -> list[str]:
                 errs.append(f"import not allowed: {n.module}")
         elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("open", "exec", "eval", "__import__"):
             errs.append(f"call not allowed: {n.func.id}()")
+    if not errs:
+        # run the (allowed) import lines, so a bad name such as "from typing import dict" is a
+        # static problem for the builder to fix, not a crash later
+        imports = ast.Module(body=[n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))], type_ignores=[])
+        try:
+            exec(compile(imports, "rules.py", "exec"), {})
+        except Exception as e:
+            errs.append(f"import fails: {type(e).__name__}: {str(e)[:150]}")
     return errs
 
 
@@ -356,7 +364,10 @@ values the FACTS description allows for label fields (e.g. if request_type is "o
 skip|address|..." write "address", never "address_update"). Text matching is the app's job:
 write facts as gather() would produce them. Every case sets "delivery_kind" (e.g.
 "ticket.created", or "schedule.packing_report" for a scheduled job). Fill every FACTS field in every
-case with realistic, consistent values (e.g. a kit-part case still has the price paid)."""
+case with realistic, consistent values (e.g. a kit-part case still has the price paid).
+Repeats are the frame's job, not decide()'s: the same request or event sent twice is answered once by
+the frame (idempotency keys, one approval per subject). Never write cases about duplicate deliveries,
+repeated webhooks or retries, and never expect harness tools (report_change_live, mark_build_complete)."""
 
 EXAM_SHAPE = """{"cases": [{"id": "C1", "rule": "R1", "name": "what it checks", "money": true,
   "now": "ISO time", "facts": {"...": "every FACTS field"},
@@ -489,7 +500,12 @@ def gate_real(vdir, rcases, policy, money_unit="", money_tools=None):
     if not rcases:
         return []
     tol = 0.5 if "cent" in (money_unit or "").lower() else 0.006
-    mod = load_rules(vdir, "gate_real")
+    try:
+        mod = load_rules(vdir, "gate_real")
+    except Exception as e:
+        return [{"id": c["id"], "rule": c.get("rule"), "check": c.get("name"), "money": bool(c.get("money")), "ok": False,
+                 "unsafe": False, "detail": f"CRASH on import: {type(e).__name__}: {str(e)[:200]}", "facts": None,
+                 "real": True} for c in rcases]
     out = []
     for c in rcases:
         d = c.get("delivery") or {}
@@ -553,7 +569,8 @@ def run_case(mod, case, policy, tol, money_tools=()):
     # tool (get/search/list) among the decision's calls can never pass, whatever the code does
     # (Larkspur run 01a28f5c: 6 of 23 checks), so read tools are not graded as calls.
     def _write_only(ts):
-        return [t for t in (ts or []) if not any(t.lower().split("_", 1)[-1].startswith(v) for v in _READ)]
+        return [t for t in (ts or []) if t not in HARNESS_TOOLS
+                and not any(t.lower().split("_", 1)[-1].startswith(v) for v in _READ)]
     exp["calls"], exp["no_calls"] = _write_only(exp.get("calls")), _write_only(exp.get("no_calls"))
     runs = 2 if case.get("money") else 1
     got = None
@@ -609,7 +626,14 @@ def policy_values(plan_):
 
 def gate_cases(vdir, cases, policy, money_unit="", money_tools=None):
     tol = 0.5 if "cent" in (money_unit or "").lower() else 0.006
-    mod = load_rules(vdir, "gate")
+    try:
+        mod = load_rules(vdir, "gate")
+    except Exception as e:
+        # code that cannot even be imported fails every check (run 01a29031: "from typing import
+        # dict" crashed the whole change order instead of failing one attempt)
+        why = f"CRASH on import: {type(e).__name__}: {str(e)[:200]}"
+        return [{"id": c.get("id"), "rule": c.get("rule"), "check": c.get("name"), "money": bool(c.get("money")),
+                 "ok": False, "unsafe": False, "detail": why, "facts": c.get("facts")} for c in cases]
     results = []
     for c in cases:
         try:

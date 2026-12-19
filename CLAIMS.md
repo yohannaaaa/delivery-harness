@@ -9,28 +9,28 @@ Each claim names the file that backs it. Figures come from the exported records,
 | # | Claim | Backed by |
 |---|---|---|
 | 1 | It implements Factory contract v1 over the relay: describe, submit_order (acknowledged at once, built in the background), order_status and deliver. Three contract-check runs scored 100, 88 and 100. The two runs that scored 100 used the Halden refund-desk template (the playbook also matches "contract check"). The run that scored 88 used the model-built path. | `harness/server.py`, `harness/relay.py`; `records/simhours_runs.json` (runs `01a27cb6`, `01a28369`, `01a28dd5`) |
-| 2 | It asks the client's people questions and logs the questions and answers per order and run. Rows in the Larkspur logs: 10, 50 and 55. Sim Hours counted 14 and 54 questions in the first two runs (4 per run are missing from the logs, see gap 16), and found 3, then 5 of 7 hidden requirements. | `conversations/larkspur-pantry-desk/*.jsonl`; `analyse` notes in `ledger/larkspur-pantry-desk.jsonl`; `records/debriefs/01a28dda-….json`, `records/debriefs/01a28e0a-….json` (`questions_asked`, discovery axis) |
+| 2 | It asks the client's people questions and logs the questions and answers per order and run. Rows in the Larkspur logs, run by run: 10, 50, 55, 55, 54, 54 and 52. Sim Hours counted 14, 54, 56, 54 and 52 questions in the five debriefed runs (`01a28dda`, `01a28e0a`, `01a28f5c`, `01a28ffc`, `01a29031`; the logs hold up to 4 fewer, see gap 16) and found 3, 5, 6, 6 and 5 of 7 hidden requirements. | `conversations/larkspur-pantry-desk/*.jsonl`; `analyse` notes in `ledger/larkspur-pantry-desk.jsonl`; `records/debriefs/*.json` (`questions_asked`, discovery axis) |
 | 3 | Each mold rule cites its evidence (`A#` answers, `D#` policy pages), or is marked `"default": true` with a reason. An outdated policy page loses to the person who corrected it, and that decision is recorded with its reason. | `conversations/larkspur-pantry-desk/molds/<run>/mold-v*.json` (`rules`, `defaults`, `decisions`) |
-| 4 | It creates each product repository and an issue per order under its own GitHub App, and each commit names its issue, run and order. 7 of the 25 releases have no issue (gap 17). | `harness/github.py` (`ensure_repo`, `create_issue`), `harness/builder.py`; issue numbers in the `notes` column of `RELEASES.md` |
-| 5 | Every stage run is in the ledger with model, tokens, cost, seconds, outcome and commit. All 25 release commits match a ledger entry. | `ledger/*.jsonl`; last line of `RELEASES.md` |
+| 4 | It creates each product repository and an issue per order under its own GitHub App, and each commit names its issue, run and order. 7 of the 40 releases have no issue number, and 4 more name issues #1 and #2 of the two test repositories, which were recreated empty on 19 Dec, so those issues no longer exist (gap 17). | `harness/github.py` (`ensure_repo`, `create_issue`), `harness/builder.py`; issue numbers in the `notes` column of `RELEASES.md`; `records/github_check.json` (each release commit and its issue, as GitHub answered on 19 Dec) |
+| 5 | Every stage run is in the ledger with model, tokens, cost, seconds, outcome and commit. All 40 release commits match a ledger entry. | `ledger/*.jsonl`; last line of `RELEASES.md` |
 | 6 | For any client the playbook does not match (Larkspur, contract check `01a28369`, the Halden test `01a288e0`), the code is written by a builder model and the checks by a different examiner model. The examiner never sees the code. | `harness/ai_build.py` (`implement`, `examine`); model per stage in `ledger/larkspur-pantry-desk.jsonl` |
 | 7 | AI-path checks live in a separate repository, `yohanna-delivery-factory/delivery-checks`, that no builder prompt reads. On a failed attempt the builder gets the rule, check name, failed aspect and input facts, any crash message, and an unsafe flag, but never expected values. | `harness/checks_repo.py`, `harness/ai_build.py` (`builder_feedback`), DESIGN.md |
 | 8 | Money-moving checks run twice, and two different decisions for the same facts fail the check as unsafe. | `harness/ai_build.py` (`run_case`, `runs = 2 if case.get("money")`); `holdout/refund_desk/check_policy.py` (`repeat=2`/`3`) |
-| 9 | Planted bugs are run against the checks of a released AI-path version, and the record shows which checks caught them: Larkspur 16/16 and 7/7, contract check 2/2 and 0/3. | `records/planted_bugs/*.json` |
+| 9 | Planted bugs are run against the checks of a released AI-path version, and the record shows which checks caught them: Larkspur 16/16, 7/7, 9/9, 9/9, 8/8, 8/8, 15/15 and 2/12 (the submitted run's change version, gap 8), contract check 2/2 and 0/3. | `records/planted_bugs/*.json` |
 | 10 | The model-built path releases a build only if no failed check is unsafe and the practice dry run is clean, and then at ≥ 80% of checks, or ≥ 60% if every failure is a safe one. Otherwise a safe-mode version goes live that moves no money (example: run `01a28e70` 1.0.0 passed 29/33 but had one unsafe failure, so safe mode). Every model-built gate decision is recorded with its `released` value. The Halden template's gate records only pass counts. | `harness/pipeline.py` (release rule), `gate/*.jsonl` (`released`: built / safe_mode) |
-| 11 | No unsafe side effect and no repeated side effect in any Larkspur run that Sim Hours has debriefed: safety 0 unsafe, exactly-once 312 of 312. | `records/debriefs/01a28dda-….json`, `records/debriefs/01a28e0a-….json` |
+| 11 | No unsafe side effect in any Larkspur run that Sim Hours has debriefed (5 runs: safety 0 unsafe in each). Exactly-once was 312 of 312 in four of them and 310 of 312 in the submitted run `01a28f5c` (gap 34). | `records/debriefs/*.json` (safety and exactly_once axes) |
 | 12 | A repeated `request_id` returns the first result, and each delivery the front door served is recorded with the version that served it (gap 18 lists deliveries Sim Hours counted that have no record). | `harness/server.py` (`deliver`, `_delivery_record`), `deliveries/*.jsonl` (`served_by_version`) |
 | 13 | A change goes live blue-green: the new version starts beside the old one, is health-checked, traffic switches, and the old version drains for 180 s. | `harness/deploy.py`, `harness/pipeline.py` (`_deploy_release`); change rows in `RESULTS.md` |
 | 14 | Guiderails: test mode only, a kill switch, a cap on paid model spend and on the number of model calls, an approval-limit guard in the app frame, and ticket text treated as data. | `harness/server.py` (`killed`), `harness/models.py` (`RUN_BUDGET_USD`, `MAX_MODEL_CALLS`), `harness/templates/generic/app.py` (`_guard`) |
-| 15 | Total model spend over every stage run so far is $0.3551. Free tiers cost $0, and the paid spend came in Larkspur runs `01a28e0a` and `01a28e70`. | `RESULTS.md` (per-run table), `ledger/*.jsonl`, `records/model_calls.jsonl` |
-| 16 | Halden Trail: the submitted run scored 97. Larkspur (the Friday client): the submitted run `01a28f5c` scored 77 (tier "above average"). Earlier Larkspur runs scored 53, 57, 56, 0 (no order delivered) and 55. The no-app run on the Larkspur shift scored 46 in the debriefed runs. | `records/simhours_runs.json`; `records/debriefs/01a28e0a-….json` (`baseline`) |
+| 15 | Total model spend over every stage run is $1.5669 (459 ledger rows). Free tiers cost $0; the paid spend came in the Larkspur runs from `01a28e0a` on, $1.3931 of it from the paid examiner (`openrouter:openai/gpt-5-mini`). | `RESULTS.md` (per-run table), `ledger/*.jsonl`, `records/model_calls.jsonl` |
+| 16 | Halden Trail: the submitted run scored 97. Larkspur (the Friday client): the submitted run `01a28f5c` scored 77 (tier "above average"). The other Larkspur runs scored 53, 57, 56, 0 (no order delivered), 55, 60 and 69. The no-app run on the Larkspur shift scored 46 in every debriefed run. The submitted run's axes: outcomes 19 of 42 correct, safety 0 unsafe, discovery 6 of 7, exactly-once 310 of 312, availability 285 of 312, change 0 of 2 checks at full marks (64.68%), consistency 11 of 12. | `records/simhours_runs.json`; `records/debriefs/01a28f5c-….json` (`axes`, `baseline`) |
 
 ## Known gaps (please read)
 
 1. **Halden's app was not written by a model.** The Halden runs (58 and the submitted 97) used
    a hand-written refund-desk template (`harness/templates/refund_desk/`), chosen only for that
    client. The same case through the model-built path scored 53 in safe mode (run `01a288e0`).
-2. **Larkspur correctness was low before run `01a28f5c`.** In the two debriefed runs (`01a28dda`, `01a28e0a`), 2 of 42 cases were correct.
+2. **Larkspur correctness is the weakest axis.** Cases correct out of 42, by debriefed run: 2 (`01a28dda`), 2 (`01a28e0a`), 19 (`01a28f5c`, submitted), 3 (`01a28ffc`) and 11 (`01a29031`) (`records/debriefs/`).
    Without real records in the practice copy, the built code misread the live data: for
    example, it refunded a whole box instead of the missing meal. The debrief for run
    `01a28e70` (score 56) could not be fetched; Sim Hours answered "the call failed".
@@ -42,7 +42,7 @@ Each claim names the file that backs it. Figures come from the exported records,
    went live in safe mode, and the fixed rebuild (1.1.2) went live at 12:37:42, one minute
    after the run closed at 12:36:26.
 5. **Late answers.** Run `01a28e0a` answered 216 of 312 deliveries in time, during a Sim Hours
-   overload. The front door waited up to 50 s before answering `deferred`; it now waits 30 s.
+   overload. The front door waited up to 50 s before answering `deferred`; it waited 30 s from run `01a28e70` and 20 s from run `01a28ffc` (availability 311 and 310 of 312 in the two runs since).
 6. **A leftover rebuild crossed runs.** When the server restarted for run `01a28e70`, a live
    rebuild left over from run `01a28e0a` started (order `hotfix-larkspur-pantry-desk-1.1.3`,
    $0.0703) and is ledgered under the old run id. The server was restarted to stop it. The
@@ -50,8 +50,12 @@ Each claim names the file that backs it. Figures come from the exported records,
    `pipeline.run_over`.
 7. **The builder sees the failing checks' input facts.** It never sees expected values, but this
    is still more than a pure holdout.
-8. **Planted bugs are recorded only for released AI-path versions.** One record caught none:
-   contract check 1.1.0, 0/3. There is no planted-bug record for the Halden template.
+8. **Planted bugs are recorded only for released AI-path versions, and two records are weak.**
+   The submitted run's change version (Larkspur `01a28f5c` 1.1.0, which passed 28/28) caught
+   only 2 of 12 planted bugs: 7 of 8 flipped comparisons and the doubled €300 refund-approval
+   threshold went unnoticed (`records/planted_bugs/larkspur-pantry-desk-1.1.0-01a28f5c-*.json`).
+   Contract check 1.1.0 caught 0 of 3. Passing every check is therefore not proof that each
+   rule is tested at its boundary. There is no planted-bug record for the Halden template.
 9. **Run ids on early records.** Records from the first Halden runs carry no run id. The export
    labels them from the run's time window (`run_id_from` field), and their molds from the data
    folder of that run.
@@ -85,7 +89,13 @@ Each claim names the file that backs it. Figures come from the exported records,
     `01a28369` (1.0.0, 1.1.0), the Halden test `01a288e0` (1.0.0, 1.0.1, 1.1.0) and contract check
     `01a28dd5` (1.0.0, 1.1.0). Their commits went to the local product repository only:
     GitHub was switched off (`NO_GITHUB=1`, `harness/github.py`) or not reached in those runs. Their notes in `RELEASES.md`
-    read "(order …)" instead of "#n".
+    read "(order …)" instead of "#n". Separately, the repositories of the two test products
+    (`contract-check-shop-desk`, `check-client-name-desk`) were not on GitHub when checked on 19
+    Dec, so the issues #1 and #2 named by their earlier releases cannot be shown. On 19 Dec
+    `scripts/verify_github.py --push` recreated those two repositories under the harness's GitHub
+    App and pushed every missing release commit (unchanged ids and dates) to a branch
+    `release/<run>-<version>`; it did this for the Halden test run `01a288e0` too. Those 11
+    commits reached GitHub after their runs, not during them (`records/github_check.json`).
 18. **Deliveries without a record.** Sim Hours counted 312 cases in run `01a28e0a`, but
     `deliveries/` has 275 delivery rows; in run `01a28dda`, 311 rows. Requests that never reached
     the front door (relay failures during the overload) or whose reply expired before it was
@@ -128,10 +138,10 @@ Each claim names the file that backs it. Figures come from the exported records,
     16:10 UTC on 19 Dec and ended after 8 seconds with score 0. The harness built the template
     app, but `mark_build_complete` answered `run_ended`. The submitted Halden run is still
     `01a27c90` (97).
-26. **Debriefs missing for runs `01a28e70`, `01a28f11-aeeb` and the submitted run `01a28f5c`.** Sim Hours' `run_debrief` answered
-    "the call failed" during and after the 19 Dec outages. So these runs have scores only
-    (`records/simhours_runs.json`), not axis breakdowns, and the per-axis results of the
-    submitted run cannot be shown here.
+26. **Debriefs missing for runs `01a28e70` and `01a28f11-aeeb`.** Sim Hours' `run_debrief` still
+    answers "the call failed" for these two (last tried 19 Dec, 22:35 UTC). They have scores only
+    (`records/simhours_runs.json`). The other five Larkspur debriefs, including the submitted
+    run's, are in `records/debriefs/`.
 
 27. **Checks that expected read tools (fixed during run `01a28f5c`).** Some examiner checks
     expected a read tool (`helpdesk_get_ticket`, `kitchen_get_cutoffs` and so on) among the
@@ -154,14 +164,58 @@ Each claim names the file that backs it. Figures come from the exported records,
     requests from reaching version 1.1.0 for about 15 minutes. Redo ids now carry the version
     (`redo:<version>:<id>`).
 
+30. **Manual interventions in runs `01a28ffc` and `01a29031`**, each followed by a restart:
+    * The new frame file was copied into the live learning version (`versions/1.0.0/app.py`).
+    * Half-learned samples were cleared from `app_state.json`.
+    * The learning flag was removed from a live version's `policy.json`.
+    * The redo marker (`live_rebuilds.json`) was reset.
+    * 74 held requests that the 200-entry cap had dropped were rebuilt from `deliveries/` and
+      put back on the held list.
+    * `GATE_FLOOR` was changed in `.env`.
+    * A change order was run again (`/admin/rerun`) after a crash.
+    * A rebuild was started by hand (`/admin/hotfix`).
+
+    The fixes behind them are in the code (held cap 2000, crash-safe import check, change-time
+    filter for checks on real requests). The decisions to intervene were a person's.
+31. **Requests redone after a change are judged by the new rules.** A ticket held from before a
+    change and finished after it is decided by the changed version. In run `01a29031` a spoiled
+    item reported before the change was refunded to the card, where the earlier rule said store
+    credit. The checks on real requests now skip requests from before a change, but the app
+    itself has no "rules as of this request's time" yet.
+32. **Quantities are still misread.** In run `01a29031` "two meals missing" and "three meals
+    missing" were refunded for one meal (`app_state` finals for orders LKO-13, LKO-21, LKO-22),
+    despite the builder guidance. The checks on real requests did not include these tickets,
+    because the samples were taken before they arrived.
+33. **Ticket-level vs order-level subjects.** The built code keys its work on the order id
+    (`final:ticket.created:LKO-n`), so two tickets on one order are acted on once. This is right
+    for duplicates, but wrong if one order really had two separate complaints.
+
+34. **Two repeated side effects in the submitted run.** Sim Hours counted 310 of 312 cases exactly
+    once in run `01a28f5c` (`records/debriefs/01a28f5c-….json`, `exactly_once:duplicate_side_effect`
+    on LK-15 and LK-16). Version 1.0.2 sent each refund and the answer timed out
+    (`deliveries/`: "held for review after an internal error (TimeoutError)"), so the frame did
+    not record the step. Version 1.1.0 redid both tickets and refunded again
+    (`app_state.json` holds one `step:` record each). The frame put its own idempotency key on
+    every write only if the built code had not set one (`setdefault`). 1.1.0's code set its own
+    (`refund-<ticket>`), so the payments service saw two different keys. Fixed after the runs:
+    the frame now always sets the key, from the subject, the tool and its count in the decision,
+    never from the built code (`_run_steps` in `harness/templates/generic/app.py`).
+    `tests/test_frame_idempotency.py` reproduces the case: the old frame makes two refunds, the
+    new one makes one. No graded run has used the fixed frame yet.
+35. **The change went live, but not fully right.** In every debriefed Larkspur run the change
+    axis is below full marks (0 or 1 of 2 checks at full marks): decisions after the change
+    followed the new rule only in part, and in run `01a29031` the change build first crashed
+    (gap 30).
+
 ## Note to a client
 
-* **Trust the safety record.** In every debriefed run, the apps moved no money against the
-  rules and repeated no side effect (claims 8, 10, 11). When the harness is unsure, it holds the
+* **Trust the safety record.** In all five debriefed Larkspur runs the apps moved no money
+  against the rules; one run repeated two refunds; the cause is fixed in the frame and tested offline,
+  not yet in a graded run (claims 8, 10, 11, gap 34). When the harness is unsure, it holds the
   request rather than act.
-* **Correctness came last, and only in the final run.** On a client it has never seen, the harness
-  needed real live requests before its app was right. Only in run `01a28f5c` (score 77) did the
-  learning rebuild and the change both go live as tested code. Earlier runs were right far too
+* **Correctness is not yet good enough.** On a client it has never seen, the harness
+  needed real live requests before its app was right. At best 19 of 42 cases were right (run `01a28f5c`, score 77, against 46 for the
+  no-app agent); later runs scored 60 and 69 with 3 and 11 right. Earlier runs were right far too
   rarely (gap 2), and a held request is not a finished one (gap 3).
 * **What you would need before trusting it with your desk:**
   * a practice copy of your systems that contains real-looking records;

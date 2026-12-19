@@ -32,6 +32,7 @@ Every release the harness reported to Sim Hours (`mark_build_complete` for a new
 | 1.0.0 | new_product | `d292099` | 2026-12-18 11:34:44 | Halden Trail `01a288e0`, score 53 | 1.0.0 from mold v1 (order halden-order-1) | yes |
 | 1.0.1 | hotfix | `b50328a` | 2026-12-18 11:44:10 | Halden Trail `01a288e0`, score 53 | 1.0.1 from mold v1 (order hotfix-halden-trail-desk-1.0.1) | yes |
 | 1.1.0 | change | `8f7f43c` | 2026-12-18 11:54:43 | Halden Trail `01a288e0`, score 53 | 1.1.0 from mold v2 (order halden-change-1) | yes |
+| 1.0.0 | new_product | `3a9d0a5` | 2026-12-19 16:10:59 | Halden Trail `01a28f11`, score 0 | 1.0.0 from mold v1 (#8) | yes |
 
 ## larkspur-pantry-desk
 
@@ -46,5 +47,19 @@ Every release the harness reported to Sim Hours (`mark_build_complete` for a new
 | 1.1.2 | hotfix | `2ab8c44` | 2026-12-19 12:37:42 | Larkspur Pantry (Friday client) `01a28e0a`, score 57 | 1.1.2 from mold v3 (#7) | yes |
 | 1.0.0 | new_product | `ddc7ee2` | 2026-12-19 13:39:10 | Larkspur Pantry (Friday client) `01a28e70`, score 56 | 1.0.0 from mold v1 (#8) | yes |
 | 1.0.1 | hotfix | `9a6345f` | 2026-12-19 14:08:30 | Larkspur Pantry (Friday client) `01a28e70`, score 56 | 1.0.1 from mold v1 (#9) | yes |
+| 1.0.0 | new_product | `4545a27` | 2026-12-19 16:24:26 | Larkspur Pantry (Friday client) `01a28f11`, score 55 | 1.0.0 from mold v1 (#10) | yes |
+| 1.0.1 | hotfix | `2397ea6` | 2026-12-19 16:38:42 | Larkspur Pantry (Friday client) `01a28f11`, score 55 | 1.0.1 from mold v1 (#11) | yes |
+| 1.0.0 | new_product | `91c4bca` | 2026-12-19 17:40:24 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 1.0.0 from mold v1 (#12) | yes |
+| 1.0.1 | hotfix | `4ea7728` | 2026-12-19 17:45:36 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 1.0.1 from mold v1 (#13) | yes |
+| 1.0.2 | hotfix | `85353a0` | 2026-12-19 17:53:17 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 1.0.2 from mold v1 (#14) | yes |
+| 1.1.0 | change | `8d0df94` | 2026-12-19 18:03:44 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 1.1.0 from mold v2 (#15) | yes |
+| 1.1.1 | hotfix | `b2dc1d3` | 2026-12-19 18:15:04 | Larkspur Pantry (Friday client) `01a28f5c`, score 77 | 1.1.1 from mold v2 (#16) | yes |
+| 1.0.0 | new_product | `c8babf6` | 2026-12-19 20:34:00 | Larkspur Pantry (Friday client) `01a28ffc`, score 60 | 1.0.0 from mold v1 (#17) | yes |
+| 1.1.0 | change | `3cd19bd` | 2026-12-19 21:11:22 | Larkspur Pantry (Friday client) `01a28ffc`, score 60 | 1.1.0 from mold v7 (#18) | yes |
+| 1.0.0 | new_product | `45afb4f` | 2026-12-19 21:30:19 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 1.0.0 from mold v1 (#19) | yes |
+| 1.0.1 | hotfix | `b7dc43d` | 2026-12-19 21:35:00 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 1.0.1 from mold v1 (#20) | yes |
+| 1.0.2 | hotfix | `4b0bcac` | 2026-12-19 21:46:43 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 1.0.2 from mold v1 (#21) | yes |
+| 1.1.0 | change | `eb49394` | 2026-12-19 21:58:02 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 1.1.0 from mold v4 (#22) | yes |
+| 1.1.1 | hotfix | `25c1726` | 2026-12-19 22:05:30 | Larkspur Pantry (Friday client) `01a29031`, score 69 | 1.1.1 from mold v4 (#23) | yes |
 
-Releases: 25. Release commits with no ledger entry: 0.
+Releases: 40. Release commits with no ledger entry: 0.
