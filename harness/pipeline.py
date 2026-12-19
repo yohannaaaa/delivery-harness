@@ -67,7 +67,7 @@ def accept(args: dict) -> dict:
         kind = args.get("kind", "new_product")
         product_id = args.get("product_id") if kind == "change" else f"{slug(args.get('client_name'))}-desk"
         if kind != "change":
-            _new_epoch(product_id, args.get("run_id"))
+            _new_epoch(product_id, args.get("run_id"), (args.get("world") or {}).get("expires_at"))
         answer = {"accepted": True, "product_id": product_id,
                   "message": f"{kind} order accepted; building {product_id} in the background"}
         real = str((args.get("world") or {}).get("mcp_url", "")).startswith("https://") and \
@@ -84,7 +84,7 @@ def accept(args: dict) -> dict:
     return answer
 
 
-def _new_epoch(product_id, run_id):
+def _new_epoch(product_id, run_id, expires_at=None):
     """A new run of the same client: archive the product's earlier run (state,
     versions, mold) so nothing from it leaks into this one, and record the run."""
     pdir = store.DATA / "products" / product_id
@@ -102,7 +102,23 @@ def _new_epoch(product_id, run_id):
             dest = dest.with_name(f"{product_id}-{int(time.time())}")
         shutil.move(str(pdir), str(dest))
         store.log("product_archived", product=product_id, old_run=cur.get("run_id"), to=str(dest))
-    store.write_json(pdir / "run.json", {"run_id": run_id, "started": store.now_iso()})
+    store.write_json(pdir / "run.json", {"run_id": run_id, "started": store.now_iso(), "expires_at": expires_at})
+
+
+def run_over(product_id) -> bool:
+    """True once the run's world tokens have expired: then the harness makes no more world
+    calls for this product (no redo, no rebuild), as Sim Hours asked."""
+    exp = (store.read_json(store.DATA / "products" / product_id / "run.json", {}) or {}).get("expires_at")
+    if not exp:
+        return False
+    try:
+        from datetime import datetime, timezone
+        t = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) >= t
+    except Exception:
+        return False
 
 
 def run_of(product_id) -> str:
@@ -198,6 +214,28 @@ def resume_pending() -> list:
     return out
 
 
+def rediscover(order_id: str) -> str:
+    """Ask the people again (after discovery could not reach them), save the new mold,
+    then rebuild the live product from it (gated, blue-green). For use mid-run."""
+    from . import discovery
+    o = get_order(order_id)
+    if not o:
+        return "unknown order"
+    w = o.get("world") or {}
+    world = World(w["mcp_url"], w["factory_token"])
+
+    def go():
+        try:
+            mold = discovery.discover(o, world)
+            store.log("rediscover_done", order_id=order_id, rules=len(mold.get("rules", [])),
+                      questions=mold.get("_questions"))
+            hotfix(o["product_id"], "rebuild from a fresh discovery (the first one could not reach the people)")
+        except Exception as e:
+            store.log("rediscover_failed", order_id=order_id, error=repr(e)[:300])
+    threading.Thread(target=go, daemon=True).start()
+    return "started"
+
+
 def rerun(order_id: str) -> str:
     """Run a failed order again (same order, same run) from the start."""
     o = get_order(order_id)
@@ -248,15 +286,52 @@ def hotfix(product_id: str, reason: str) -> str:
     return version
 
 
+_product_locks: dict = {}
+
+
+def _plock(pid):
+    return _product_locks.setdefault(pid, threading.Lock())
+
+
 def _safe_hotfix(order, mold, version, live):
+    # one build per product at a time; a hotfix waits for a change order and then builds
+    # from the newest mold, with a version after the newest one
+    with _plock(order["product_id"]):
+        mold = store.read_json(store.path("products", order["product_id"], "mold.json"), {}) or mold
+        live = deploy.live_version(order["product_id"]) or live
+        vs = sorted([p.name for p in (store.DATA / "products" / order["product_id"] / "versions").glob("*")
+                     if p.name.count(".") == 2], key=lambda v: tuple(int(x) for x in v.split(".")))
+        top = vs[-1] if vs else live
+        a, b, c = top.split(".")
+        version = f"{a}.{b}.{int(c) + 1}"
+        order["order_id"] = f"hotfix-{order['product_id']}-{version}"
+        store.write_json(_order_path(order["order_id"]), {**order, "state": "queued"})
+        _safe_hotfix_locked(order, mold, version, live)
+
+
+def _safe_hotfix_locked(order, mold, version, live):
     try:
-        _build_gate_deploy(order, None, mold, version, previous=live)
+        if mold.get("template") == "generic":
+            # build with the practice copy (probe + dry-run need it), but report nothing to Sim Hours
+            w = order.get("world") or {}
+            world = World(w["mcp_url"], w["factory_token"]) if w.get("factory_token") else None
+            out = _ai_build(order, world, mold, version, live)
+            if out:
+                vdir, commit, info = out
+                _deploy_release(order, None, vdir, commit, info, version, live)
+            return
+        _build_gate_deploy_locked(order, None, mold, version, previous=live)
     except Exception as e:
         store.log("hotfix_failed", product=order["product_id"], error=repr(e)[:300])
         set_state(order["order_id"], "failed", note=repr(e)[:300])
 
 
 def _build_gate_deploy(order, world, mold, version, previous):
+    with _plock(order["product_id"]):
+        return _build_gate_deploy_locked(order, world, mold, version, previous)
+
+
+def _build_gate_deploy_locked(order, world, mold, version, previous):
     from . import builder, checks
     pid = order["product_id"]
     oid = order["order_id"]
@@ -343,7 +418,11 @@ def _record_release(order, release):
 
 # ---- the AI path: plan -> (examine || implement) -> evaluate -> release ------------
 SAFE_RULES = """# Safe mode: written by the harness (not a model) when no built version passed the gate.
-# It moves no money and changes nothing; every request is left for a person.
+# It moves no money and changes nothing; every request is held for a rebuild or a person.
+# gather() still reads the request's records (read tools only) so the harness can rebuild
+# from the real response shapes.
+READ_BY_ARG = __READ_BY_ARG__
+
 def subject(delivery):
     p = delivery.get("payload") or {}
     for k, v in p.items():
@@ -352,12 +431,30 @@ def subject(delivery):
     return str(delivery.get("request_id"))
 
 def gather(delivery, w):
-    return {"kind": delivery.get("kind")}
+    out = {"kind": delivery.get("kind")}
+    for arg, val in (delivery.get("payload") or {}).items():
+        for tool in READ_BY_ARG.get(arg, [])[:2]:
+            try:
+                out[tool] = w.call(tool, {arg: val})
+            except Exception as e:
+                out[tool] = None
+    return out
 
 def decide(facts, policy, now):
     return {"outcome": "handoff", "amount": None, "rules": [], "status": "deferred",
-            "summary": "safe mode: no version passed the gate; held for a person", "actions": [], "approval": None}
+            "summary": "safe mode: no version passed the gate; held for a rebuild", "actions": [], "approval": None}
 """
+
+
+def safe_rules(catalog) -> str:
+    rb = {}
+    for t in catalog or []:
+        req = t.get("required") or []
+        name = t.get("name", "")
+        last = name.split("_", 1)[-1].lower()
+        if len(req) == 1 and req[0].endswith("_id") and last.startswith(("get", "read", "show", "view", "lookup")):
+            rb.setdefault(req[0], []).append(name)
+    return SAFE_RULES.replace("__READ_BY_ARG__", repr(rb))
 
 
 def _ai_build(order, world, mold, version, previous):
@@ -379,6 +476,15 @@ def _ai_build(order, world, mold, version, previous):
         samples = ab.probe(world, catalog)
     except Exception as e:
         samples = ""; store.log("probe_failed", error=str(e)[:200])
+    live = store.read_json(store.path("products", pid, "live_samples.json"), None)
+    learn = (not live) and ab.LAST_PROBE.get("records", 0) == 0
+    if learn:
+        store.log("learning_mode", product=pid,
+                  note="the practice copy showed no records: the first live requests are read and held, "
+                       "then the app is rebuilt from their real shapes and they are redone")
+    if live:
+        samples = ("LIVE requests this app could not handle (real response shapes; fix gather() and decide() "
+                   "for these):\n" + ab.trace_text(live) + "\n\n" + samples)
     tot = ab.new_tot()
     plan = ab.plan(mold, catalog, prev_plan, tot, {**ctx, "stage": "plan"})
     plan["_catalog"] = catalog
@@ -386,6 +492,8 @@ def _ai_build(order, world, mold, version, previous):
     policy["_guard"] = {"money_tools": plan.get("money_tools") or [], "amount_arg": plan.get("amount_arg") or "amount",
                         "approval_limit": plan.get("approval_limit"),
                         "approval_limit_previous": plan.get("approval_limit_previous")}
+    if learn:
+        policy["_learn"] = int(config.get("LEARN_FIRST", "5"))
     ledger(pid, order, "plan", t, "ok", harness="delivery-harness/ai_build.plan", model=tot["model"],
            tokens_in=tot["tokens_in"], tokens_out=tot["tokens_out"], cost_usd=tot["cost"],
            note=f"{len(plan.get('facts', {}))} facts, {len(plan.get('outcomes', []))} outcomes")
@@ -409,7 +517,7 @@ def _ai_build(order, world, mold, version, previous):
     with cf.ThreadPoolExecutor(max_workers=1) as ex:
         fut = ex.submit(do_examine)
         cases, examiner_model = None, "none"
-        for attempt in range(1, 4):
+        for attempt in range(1, 5):
             ti = time.time(); bt = ab.new_tot(); set_state(oid, "building", "implement")
             try:
                 code = ab.implement(mold, plan, catalog, code, feedback, bt, {**ctx, "stage": "implement"}, samples)
@@ -423,10 +531,12 @@ def _ai_build(order, world, mold, version, previous):
             if errs:
                 feedback = "Static problems:\n" + "\n".join(errs); continue
             (stage_dir / "rules.py").write_text(code)
+            (stage_dir / f"attempt-{attempt}-rules.py").write_text(code)      # kept for review
             set_state(oid, "testing", "evaluate")
             if cases is None:
                 try:
                     cases, examiner_model = fut.result(timeout=420)
+                    cases = ab.ground_phrases(cases, mold)
                 except Exception as e:
                     store.log("examine_failed", error=str(e)[:300]); cases = []
             tv = time.time()
@@ -446,6 +556,7 @@ def _ai_build(order, world, mold, version, previous):
                 try:
                     rt = time.time(); xt = ab.new_tot()
                     cases, revs = ab.review_cases(mold, plan, cases, results, xt, {**ctx, "stage": "examine-review"})
+                    cases = ab.ground_phrases(cases, mold)
                     revisions.extend(revs)
                     ledger(pid, order, "examine-review", rt, "ok", harness="delivery-harness/ai_build.review",
                            model=xt["model"], tokens_in=xt["tokens_in"], tokens_out=xt["tokens_out"],
@@ -476,7 +587,7 @@ def _ai_build(order, world, mold, version, previous):
     unsafe_fail = bool(best and any(r.get("unsafe") and not r["ok"] for r in best[2]))
     safe = best is None or bool(best[3]) or unsafe_fail or best[0] < floor
     below_target = (not safe) and best[0] < min_pass
-    final_code = SAFE_RULES if safe else best[1]
+    final_code = safe_rules(catalog) if safe else best[1]
     (stage_dir / "rules.py").write_text(final_code)
     results = best[2] if best else []
     gate_rec = {"t": store.now_iso(), "product": pid, "version": version, "run_id": order.get("run_id"),
@@ -512,3 +623,82 @@ def _ai_build(order, world, mold, version, previous):
 
 
 TEMPLATES_GENERIC = Path(__file__).resolve().parent / "templates" / "generic"
+
+
+# ---- learning from live traffic -------------------------------------------------------
+def _marker(pid):
+    return store.read_json(store.path("products", pid, "live_rebuilds.json"), {}) or {}
+
+
+def redo_held(pid):
+    """Send the deliveries the app held (crash, unreadable, safe mode) to the live version
+    again, once per version, so a held ticket is finished after a rebuild."""
+    from . import server
+    if run_over(pid):
+        return
+    st = store.read_json(store.path("products", pid, "app_state.json"), {}) or {}
+    held = st.get("held") or []
+    live = deploy.live_version(pid)
+    m = _marker(pid)
+    done = m.setdefault("redone", {})
+    n = 0
+    for h in held:
+        rid = h.get("request_id")
+        if not rid or done.get(rid) == live:
+            continue
+        done[rid] = live
+        try:
+            server.deliver({"product_id": pid, "request_id": f"redo:{rid}", "kind": h.get("kind"),
+                            "virtual_now": h.get("virtual_now"), "payload": h.get("payload") or {}}, internal=True)
+            n += 1
+        except Exception as e:
+            store.log("redo_failed", product=pid, request_id=rid, error=str(e)[:200])
+    store.write_json(store.path("products", pid, "live_rebuilds.json"), m)
+    if n:
+        store.log("held_redone", product=pid, version=live, count=n)
+
+
+def watch_live(interval=20):
+    """Every interval: if a generic product's live version cannot read or decide real
+    requests (problems recorded by the frame), rebuild it from the real response shapes
+    (at most 3 times per run, 4 min apart); after any new version, redo held requests."""
+    def loop():
+        while True:
+            time.sleep(interval)
+            try:
+                for pdir in (store.DATA / "products").glob("*"):
+                    pid = pdir.name
+                    mold = store.read_json(pdir / "mold.json", {}) or {}
+                    live = deploy.live_version(pid)
+                    if mold.get("template") != "generic" or not live or run_over(pid):
+                        continue
+                    lock = _plock(pid)
+                    if lock.locked():
+                        continue
+                    st = store.read_json(pdir / "app_state.json", {}) or {}
+                    probs = st.get("live_problems") or []
+                    m = _marker(pid)
+                    if m.get("last_version") != live:
+                        m["last_version"] = live
+                        store.write_json(pdir / "live_rebuilds.json", m)
+                        redo_held(pid)
+                        m = _marker(pid)
+                    held = st.get("held") or []
+                    learn = int((store.read_json(pdir / "versions" / live / "policy.json", {}) or {}).get("_learn") or 0)
+                    if learn:   # learning version: rebuild once enough real requests were read
+                        trigger = len(held) >= learn
+                    else:
+                        trigger = (probs and len(probs) > m.get("problems_seen", 0)) or \
+                                  (len(held) >= 5 and len(held) > m.get("held_seen", 0) + 4)
+                    if trigger and m.get("count", 0) < 3 and time.time() - m.get("last_t", 0) > 240:
+                        m["held_seen"] = len(held)
+                        store.write_json(pdir / "live_samples.json",
+                                         (probs + (st.get("live_samples") or []))[:12])
+                        m.update({"count": m.get("count", 0) + 1, "problems_seen": len(probs), "last_t": time.time()})
+                        store.write_json(pdir / "live_rebuilds.json", m)
+                        store.log("live_rebuild", product=pid, problems=len(probs), count=m["count"])
+                        why = probs[-1].get("problem", "") if probs else f"{len(held)} requests held"
+                        hotfix(pid, f"rebuild from live data: {why[:120]}")
+            except Exception as e:
+                store.log("watch_live_error", error=repr(e)[:200])
+    threading.Thread(target=loop, daemon=True).start()

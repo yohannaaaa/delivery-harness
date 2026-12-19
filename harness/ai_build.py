@@ -65,7 +65,10 @@ def _mold_text(mold):
 _READ = ("get", "list", "search", "find", "read", "view", "show", "lookup", "fetch")
 
 
-def probe(world, catalog, limit=16) -> str:
+LAST_PROBE = {"records": 0}
+
+
+def probe(world, catalog, limit=16, _reset=True) -> str:
     """Call read tools on the PRACTICE copy to show the builder real response shapes:
     tools with no required argument first, then search tools with an empty query, then
     get-by-id tools with ids seen in earlier answers. Read only; nothing is changed."""
@@ -102,8 +105,11 @@ def probe(world, catalog, limit=16) -> str:
             call(t, {})
     for t in reads:
         req = t.get("required") or []
+        strs = [k for k, v in (t.get("args") or {}).items() if v in ("string", "", None)]
         if n < limit and len(req) == 1 and req[0] in ("query", "customer", "q", "text"):
             call(t, {req[0]: ""})
+        elif n < limit and not req and strs and any(w in t["name"] for w in ("search", "list", "find")):
+            call(t, {strs[0]: ""})       # a search with an empty filter often lists everything
     for _ in range(2):
         for t in reads:
             req = t.get("required") or []
@@ -112,7 +118,17 @@ def probe(world, catalog, limit=16) -> str:
                 if vals:
                     call(t, {req[0]: vals[0]})
                     seen_ids[req[0]] = vals[1:]
-    store.log("probe", calls=n)
+    records = len({str(v) for vals in seen_ids.values() for v in vals if str(v).strip()})   # real record ids seen
+    if records == 0 and _reset:
+        # the practice copy may need restoring before it shows records (practice_reset)
+        try:
+            world.call("practice_reset", {})
+            store.log("probe_practice_reset")
+            return probe(world, catalog, limit, _reset=False)
+        except Exception as e:
+            store.log("probe_reset_failed", error=str(e)[:150])
+    LAST_PROBE["records"] = records
+    store.log("probe", calls=n, records=records)
     return "\n".join(out)[:9000]
 
 
@@ -233,6 +249,10 @@ def decide(facts: dict, policy: dict, now: str) -> dict
     approval.on_approved (never in actions), the approval request in approval.request, and any
     note in actions; status "deferred". On rejection: no money, hand to a person.
     Money everywhere is in the services' minor unit (integer cents) exactly as POLICY gives it.
+    If the services have a customer-reply tool and a ticket-status tool, EVERY ticket decision
+    includes a reply to the customer (naming the rule) and a final status, also when asking for
+    information, declining, handing off or waiting for an approval (then the reply says so).
+    Initialise every variable before use (e.g. actions = [] at the top of decide()).
     Do NOT add idempotency keys: the frame adds them. Use exact arithmetic (round money to the
     unit with ROUND_HALF_UP via decimal). Apply a changed rule only to requests opened at or after
     its effective_from (compare facts' opened/created time); earlier ones keep the previous value.
@@ -313,8 +333,8 @@ call ("calls", e.g. a refund tool, a subscription-skip tool, a reply tool) and t
 NOT call ("no_calls", e.g. no refund for an office order, no swap into an allergen). Money is
 in the minor unit given (cents: 40 EUR = 4000) in "amount" (null if no money moves). If the
 money must wait for an approval, set "needs_approval": true (the money tool is then called only
-after approval). "reply_contains" only for exact text the people or policy require (e.g. a
-sign-off they named); never invent a phrase.
+after approval). "reply_contains" only for a SHORT exact phrase (1-3 words) the people or policy require (e.g. a
+sign-off or channel they named); never invent a sentence. Use null otherwise.
 "outcome" is an optional short label for humans and is not graded. In "facts" use ONLY the
 values the FACTS description allows for label fields (e.g. if request_type is "one of:
 skip|address|..." write "address", never "address_update"). Text matching is the app's job:
@@ -342,7 +362,7 @@ FACTS fields, outcomes, POLICY:
 
 Write up to {n} cases. Leave "amount" null when no money moves. Return JSON:
 {EXAM_SHAPE}"""
-    data, out = models.chat_json("examiner", EXAM_SYS, user, max_tokens=9000, timeout=240, context=ctx)
+    data, out = models.chat_json("examiner", EXAM_SYS, user, max_tokens=9000, timeout=150, context=ctx)
     _acc(tot, out)
     cases = data.get("cases") if isinstance(data, dict) else data
     cases = [c for c in cases or [] if isinstance(c, dict) and isinstance(c.get("facts"), dict) and c.get("expect")]
@@ -437,7 +457,10 @@ def run_case(mod, case, policy, tol, money_tools=()):
     if "needs_approval" in exp and want_appr != bool(appr):
         problems.append(f"approval {bool(appr)} expected {want_appr}")
     rc = exp.get("reply_contains")
-    if rc and str(rc).lower() not in _texts(got).lower():
+    # Only short required phrases (a name, a sign-off, a channel) are checked word for word.
+    # A whole invented sentence can never be matched by an app that writes its own wording,
+    # so it is not graded (seen in Larkspur run 2: 15/15 checks failed on wording alone).
+    if rc and len(str(rc).split()) <= 3 and str(rc).lower() not in _texts(got).lower():
         problems.append(f"reply does not contain {rc!r}")
     if not (exp.get("calls") or exp.get("no_calls")) and eo and str(got.get("outcome")) != eo \
             and exp.get("amount") is None and "needs_approval" not in exp:
@@ -509,6 +532,18 @@ class _Recorder:
             raise
 
 
+def ground_phrases(cases, mold):
+    """Keep a check's reply_contains only if that phrase is in what the people or the policy
+    said (the mold). Phrases the examiner made up are not requirements, so they are not graded."""
+    text = json.dumps(mold, default=str).lower()
+    for c in cases or []:
+        e = c.get("expect") or {}
+        rc = e.get("reply_contains")
+        if rc and str(rc).lower() not in text:
+            e["reply_contains"] = None
+    return cases
+
+
 def _empty(v):
     return v is None or v == "" or v == [] or v == {} or (isinstance(v, str) and v.lower() in ("other", "unknown", "none"))
 
@@ -546,7 +581,13 @@ def dry_run(vdir, world, policy):
                 item["decision"] = {k: d.get(k) for k in ("outcome", "amount", "summary")}
                 if isinstance(facts, dict) and facts and not str(s_.get("kind", "")).startswith("schedule."):
                     empty = [k for k, v in facts.items() if _empty(v)]
-                    if len(empty) * 2 >= len(facts):
+                    # a sample whose records are not in the practice copy (every read came back
+                    # "unknown"/error) says nothing about the code: it is a warning, not a problem
+                    missing = rec.calls and all(("error" in c) or ("unknown" in c.get("result", "").lower())
+                                                or ("not_found" in c.get("result", "").lower()) for c in rec.calls)
+                    if len(empty) * 2 >= len(facts) and missing:
+                        store.log("dry_run_sample_not_in_practice", request_id=s_.get("request_id"))
+                    elif len(empty) * 2 >= len(facts):
                         probs.append(f"sample {s_.get('request_id')}: gather read almost nothing "
                                      f"({len(empty)}/{len(facts)} facts empty: {empty[:8]}); check the data shapes below")
             except Exception as e:
@@ -564,8 +605,9 @@ def dry_run(vdir, world, policy):
 
 def trace_text(trace) -> str:
     out = []
-    for t in trace[:4]:
-        out.append(f"* delivery {json.dumps(t.get('delivery'), default=str)[:300]}")
+    for t in trace[:6]:
+        out.append(f"* delivery {json.dumps(t.get('delivery'), default=str)[:300]}"
+                   + (f"\n    PROBLEM: {t['problem']}" if t.get("problem") else ""))
         for c in t.get("calls", []):
             out.append(f"    {c['tool']}({json.dumps(c['args'])[:120]}) -> {c.get('result') or 'ERROR ' + c.get('error', '')}")
         out.append(f"    facts gather produced: {json.dumps(t.get('facts'), default=str)[:500]}")

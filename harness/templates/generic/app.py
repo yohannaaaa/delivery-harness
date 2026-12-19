@@ -45,6 +45,50 @@ class ReadOnlyWorld:
         return self._w.call(tool, args or {})
 
 
+class RecordingWorld:
+    """Wraps the read-only world during gather() and keeps what came back, so the harness
+    can rebuild from real response shapes when the live data looks different from practice."""
+
+    def __init__(self, inner):
+        self._inner, self.calls = inner, []
+
+    def call(self, tool, args=None):
+        try:
+            res = self._inner.call(tool, args or {})
+            self.calls.append({"tool": tool, "args": args or {}, "result": json.dumps(res, default=str)[:1500]})
+            return res
+        except Exception as e:
+            self.calls.append({"tool": tool, "args": args or {}, "error": str(e)[:200]})
+            raise
+
+
+def _empty(v):
+    return v is None or v == "" or v == [] or v == {} or (isinstance(v, str) and v.lower() in ("other", "unknown", "none"))
+
+
+def _sample(ctx, delivery, calls, facts=None, problem=None):
+    """Keep a few real gather traces (and every problem) for the harness's rebuild."""
+    key = "live_problems" if problem else "live_samples"
+    cur = ctx.state.get(key, []) or []
+    if len(cur) >= (12 if problem else 6):
+        return
+    cur.append({"delivery": {k: delivery.get(k) for k in ("kind", "request_id", "virtual_now", "payload")},
+                "calls": calls[:8], "facts": facts, "problem": problem})
+    ctx.state.set(key, cur)
+
+
+def _hold(ctx, delivery, why):
+    """Remember a delivery the app could not finish, so it is redone after a rebuild."""
+    held = ctx.state.get("held", []) or []
+    rid = str(delivery.get("request_id") or "")
+    while rid.startswith("redo:"):
+        rid = rid[5:]
+    if not any(h.get("request_id") == rid for h in held):
+        held.append({"request_id": rid, "kind": delivery.get("kind"),
+                     "virtual_now": delivery.get("virtual_now"), "payload": delivery.get("payload"), "why": why})
+        ctx.state.set("held", held[-200:])
+
+
 def _now(delivery):
     return delivery.get("virtual_now") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
@@ -136,16 +180,42 @@ def handle(delivery: dict, ctx) -> dict:
         return {**final, "summary": ("already handled: " + final.get("summary", ""))[:2000]}
 
     attempt = int(delivery.get("_attempt", 0))
+    rec = RecordingWorld(ReadOnlyWorld(ctx.world))
     try:
-        facts = rules.gather(delivery, ReadOnlyWorld(ctx.world))
+        facts = rules.gather(delivery, rec)
     except Exception as e:
         if getattr(e, "retryable", False) or "503" in str(e) or "unavailable" in str(e).lower():
             _retry_later(delivery, ctx, attempt)
             return {"status": "deferred", "summary": "a service is unavailable; nothing done yet, retrying"}
-        raise
+        _sample(ctx, delivery, rec.calls, problem=f"gather crashed: {type(e).__name__}: {str(e)[:200]}")
+        _hold(ctx, delivery, "gather crashed")
+        return {"status": "deferred", "summary": "held: the app could not read this request; it will be redone after a rebuild"}
     if isinstance(facts, dict):
         facts.setdefault("delivery_kind", kind)   # lets decide() tell a scheduled job from a ticket
-    decision = rules.decide(facts, ctx.policy, _now(delivery))
+        if not kind.startswith("schedule."):
+            empty = [k for k, v in facts.items() if _empty(v)]
+            if len(empty) * 2 >= len(facts):
+                _sample(ctx, delivery, rec.calls, facts, problem=f"gather read almost nothing: {empty[:10]}")
+            else:
+                _sample(ctx, delivery, rec.calls, facts)
+    learn = int(ctx.policy.get("_learn") or 0)
+    if learn and not kind.startswith("schedule."):
+        # learning mode (the practice copy had no records): read only, keep the real shapes,
+        # hold the request; the harness rebuilds from these and redoes every held request
+        # (the real calls were already kept by _sample above)
+        _hold(ctx, delivery, "learning: first live requests are read, then the app is rebuilt")
+        return {"status": "deferred",
+                "summary": "received; held while the app learns the live data shapes, it will be finished shortly"}
+    try:
+        decision = rules.decide(facts, ctx.policy, _now(delivery))
+    except Exception as e:
+        _sample(ctx, delivery, rec.calls, facts, problem=f"decide crashed: {type(e).__name__}: {str(e)[:200]}")
+        _hold(ctx, delivery, "decide crashed")
+        return {"status": "deferred", "summary": "held: the app could not decide this request; it will be redone after a rebuild"}
+    if (decision.get("status") == "deferred" and not decision.get("approval")
+            and not decision.get("actions")):
+        _hold(ctx, delivery, "deferred with nothing done")
+        return {"status": "deferred", "summary": (decision.get("summary") or "held for a rebuild")[:2000]}
     key_base = f"{ctx.product_id}:{subj}"
     try:
         decision["_facts_brief"] = {k: v for k, v in facts.items()

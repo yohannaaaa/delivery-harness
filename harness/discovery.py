@@ -92,11 +92,15 @@ def discover(order: dict, world: World | None) -> dict:
             "version": 1, "people": [], "answers": [], "rules": [], "defaults": [],
             "_questions": 0, "_model": "none"}
     if world:
-        try:
-            view = world.call("view", {})
-        except WorldError as e:
-            view = {}
-            store.log("view_failed", error=str(e))
+        view = {}
+        for attempt in range(8):        # a busy Sim Hours must not leave us with no brief and no people
+            try:
+                view = world.call("view", {})
+                if _people(view):
+                    break
+            except WorldError as e:
+                store.log("view_failed", error=str(e)[:200], attempt=attempt + 1)
+            time.sleep(min(5 * (attempt + 1), 30))
         store.write_json(store.path("conversations", pid, f"{order['order_id']}-view.json"),
                          _redact(view))
         people = _people(view)

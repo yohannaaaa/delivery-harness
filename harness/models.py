@@ -166,10 +166,12 @@ def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max
         if _calls > int(config.get("MAX_MODEL_CALLS", "600")):
             raise ModelError("budget exhausted: MAX_MODEL_CALLS reached")
     left = _budget_left()
-    if left is not None and left <= 0.01:
-        raise ModelError("budget exhausted (SIMHOURS_BUDGET_USD)")
     errors = []
     for provider, model in routes(role):
+        paid = provider == "openrouter" and not model.endswith(":free")
+        if paid and left is not None and left <= 0.01:
+            # the money budget is spent: skip paid models, keep going on the free ones
+            errors.append(f"{provider}:{model}: budget spent, skipped"); continue
         try:
             base, key, style = _endpoint(provider)
         except KeyError:
@@ -206,6 +208,13 @@ def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max
                 if not text.strip():
                     raise ModelError("empty answer")
                 cost = float(cost) if cost is not None else (0.0 if provider in ("gemini", "groq") or model.endswith(":free") else None)
+                if provider == "openrouter" and not model.endswith(":free") and not cost:
+                    # a paid model whose cost was not reported: count it at a deliberately high
+                    # price ($1 in / $5 out per 1M tokens, above every paid route we use) so the
+                    # money cap can never be passed unnoticed
+                    cost = (tin or 0) / 1e6 * float(config.get("PRICE_IN_PER_M", "1")) + \
+                           (tout or 0) / 1e6 * float(config.get("PRICE_OUT_PER_M", "5"))
+                    cost = cost or 0.001
                 if cost:
                     with _spent_lock:
                         _spent_usd += cost

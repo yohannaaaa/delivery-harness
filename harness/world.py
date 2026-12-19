@@ -14,6 +14,20 @@ import urllib.request
 _ids = itertools.count(1)
 
 
+def store_log(event, **kw):
+    try:
+        from . import store
+        store.log(event, **kw)
+    except Exception:
+        pass
+
+
+def _backoff(delay):
+    """Wait with a little randomness so many retries do not land at once."""
+    import random
+    time.sleep(delay + random.uniform(0, min(1.0, delay / 2)))
+
+
 class WorldError(Exception):
     def __init__(self, msg, status=None, retryable=False):
         super().__init__(msg)
@@ -71,7 +85,17 @@ class World:
         msg = {"jsonrpc": "2.0", "id": next(_ids), "method": method}
         if params is not None:
             msg["params"] = params
-        resp = self._post(msg) or {}
+        delay = 2.0
+        for attempt in range(getattr(self, "rpc_retries", 5) + 1):
+            try:
+                resp = self._post(msg) or {}
+                break
+            except WorldError as e:
+                # a busy or briefly unreachable server (502/503/timeouts): back off and try again
+                if not e.retryable or attempt >= getattr(self, "rpc_retries", 5):
+                    raise
+                store_log("world_busy_retry", method=method, attempt=attempt + 1, error=str(e)[:120])
+                _backoff(delay); delay = min(delay * 2, 30)
         if "error" in resp:
             raise WorldError(f"{method}: {resp['error']}")
         return resp.get("result", {})
@@ -108,7 +132,7 @@ class World:
             try:
                 self._schemas = {t["name"]: t.get("inputSchema") or {} for t in self.list_tools()}
             except WorldError:
-                self._schemas = {}
+                return {}          # not cached: the next call tries again
         return self._schemas
 
     def resolve(self, name: str) -> str:
@@ -162,7 +186,7 @@ class World:
                         err = out.get("error")
                         retry = _looks_retryable(err)
                         if retry and attempt < retries:
-                            time.sleep(delay); delay *= 2
+                            _backoff(delay); delay = min(delay * 2, 30)
                             continue
                         raise WorldError(f"{name}: {json.dumps(err)[:400]}", retryable=retry)
                     data = out.get("data")
@@ -171,7 +195,7 @@ class World:
                         # the service answered with an HTTP error inside an ok envelope (e.g. help desk 503)
                         retry = st in (429, 500, 502, 503, 504)
                         if retry and attempt < retries:
-                            time.sleep(delay); delay *= 2
+                            _backoff(delay); delay = min(delay * 2, 30)
                             continue
                         raise WorldError(f"{name}: status {st}: {json.dumps(data.get('response'))[:300]}", status=st,
                                          retryable=retry)
@@ -182,18 +206,18 @@ class World:
                     st = out["status"]
                     retry = st in (429, 500, 502, 503, 504)
                     if retry and attempt < retries:
-                        time.sleep(delay); delay *= 2
+                        _backoff(delay); delay = min(delay * 2, 30)
                         continue
                     raise WorldError(f"{name}: status {st}: {out.get('error')}", status=st, retryable=retry)
                 if res.get("isError") and _looks_retryable(out) and attempt < retries:
-                    time.sleep(delay); delay *= 2
+                    _backoff(delay); delay = min(delay * 2, 30)
                     continue
                 if res.get("isError"):
                     raise WorldError(f"{name}: {json.dumps(out)[:400]}", retryable=_looks_retryable(out))
                 return out
             except WorldError as e:
                 if e.retryable and attempt < retries:
-                    time.sleep(delay); delay *= 2
+                    _backoff(delay); delay = min(delay * 2, 30)
                     continue
                 raise
         raise WorldError(f"{name}: retries exhausted", retryable=True)

@@ -51,7 +51,7 @@ TOOLS = [
 # ---- deliver: traffic channel ---------------------------------------------------
 _inflight: dict[str, threading.Event] = {}
 _inflight_lock = threading.Lock()
-DELIVER_TIMEOUT = float(os.environ.get("DELIVER_TIMEOUT", "50"))   # contract default deadline is 60 s
+DELIVER_TIMEOUT = float(os.environ.get("DELIVER_TIMEOUT", "30"))   # contract deadline 60 s; answer "deferred" early, the app keeps working (run 2: 96 late answers)
 
 
 def killed() -> bool:
@@ -265,6 +265,9 @@ class Handler(BaseHTTPRequestHandler):
                                     "payload": {"ticket_id": rid}}, internal=True)
                 store.log("replayed", request_id=rid, result=out[rid])
             return self._send(200, out)
+        if self.path.startswith("/admin/rediscover") and self.client_address[0] in ("127.0.0.1", "::1"):
+            oid = json.loads(raw or b"{}")["order_id"]
+            return self._send(200, {"rediscover": pipeline.rediscover(oid)})
         if self.path.startswith("/admin/rerun") and self.client_address[0] in ("127.0.0.1", "::1"):
             oid = json.loads(raw or b"{}")["order_id"]
             out = pipeline.rerun(oid)
@@ -454,6 +457,7 @@ def main():
     _load_wids()
     deploy.restore()
     pipeline.resume_pending()
+    pipeline.watch_live()
     if config.get("SIMHOURS_RELAY_KEY"):
         from . import relay
         relay.start()

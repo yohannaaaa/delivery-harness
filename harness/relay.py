@@ -12,6 +12,7 @@ own thread so a slow delivery never blocks the next poll."""
 from __future__ import annotations
 
 import json
+import random
 import threading
 import time
 import traceback
@@ -34,6 +35,7 @@ def _client() -> World:
     t = threading.get_ident()
     if t not in _shared:
         _shared[t] = World(config.get("SIMHOURS_RELAY_URL", DEFAULT_URL), config.get("SIMHOURS_RELAY_KEY"), timeout=40)
+        _shared[t].rpc_retries = 1      # the poll loop does its own back-off
     return _shared[t]
 
 
@@ -114,9 +116,11 @@ def _work(item: dict) -> None:
 def _poll(n: int) -> None:
     c = _client()
     seen_shapes = 0
+    backoff = 1.0
     while True:
         try:
-            res = c.call("endpoint_inbox_next", {"wait_s": 20}, retries=2)
+            res = c.call("endpoint_inbox_next", {"wait_s": 20}, retries=0)
+            backoff = 1.0
             item = (res or {}).get("item")
             if not item:
                 continue
@@ -126,11 +130,14 @@ def _poll(n: int) -> None:
             c.call("endpoint_inbox_ack", {"message_id": item.get("message_id")}, retries=2)
             threading.Thread(target=_work, args=(item,), daemon=True).start()
         except WorldError as e:
-            store.log("relay_poll_error", poller=n, error=str(e)[:300])
-            time.sleep(3)
+            # back off on 502/503/timeouts: 1, 2, 4 ... up to 30 s, plus jitter (no tight loops)
+            store.log("relay_poll_error", poller=n, error=str(e)[:200], wait_s=round(backoff, 1))
+            time.sleep(backoff + random.uniform(0, backoff / 2))
+            backoff = min(backoff * 2, 30)
         except Exception as e:
             store.log("relay_poll_crash", poller=n, error=repr(e)[:300])
-            time.sleep(3)
+            time.sleep(backoff + random.uniform(0, backoff / 2))
+            backoff = min(backoff * 2, 30)
 
 
 def start() -> None:
