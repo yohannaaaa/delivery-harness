@@ -86,16 +86,25 @@ class World:
         if params is not None:
             msg["params"] = params
         delay = 2.0
-        for attempt in range(getattr(self, "rpc_retries", 5) + 1):
+        tries = getattr(self, "rpc_retries", 5)
+        for attempt in range(tries + 1):
             try:
                 resp = self._post(msg) or {}
-                break
             except WorldError as e:
                 # a busy or briefly unreachable server (502/503/timeouts): back off and try again
-                if not e.retryable or attempt >= getattr(self, "rpc_retries", 5):
+                if not e.retryable or attempt >= tries:
                     raise
                 store_log("world_busy_retry", method=method, attempt=attempt + 1, error=str(e)[:120])
                 _backoff(delay); delay = min(delay * 2, 30)
+                continue
+            err = resp.get("error") if isinstance(resp, dict) else None
+            # a blank JSON-RPC error (code 0, no message) came from an overloaded server in
+            # Larkspur run 3 and failed a change order: treat it as busy, not as an answer
+            if err is not None and isinstance(err, dict) and not err.get("message") and attempt < tries:
+                store_log("world_busy_retry", method=method, attempt=attempt + 1, error="blank error")
+                _backoff(delay); delay = min(delay * 2, 30)
+                continue
+            break
         if "error" in resp:
             raise WorldError(f"{method}: {resp['error']}")
         return resp.get("result", {})

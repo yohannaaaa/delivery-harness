@@ -110,7 +110,7 @@ def run_over(product_id) -> bool:
     calls for this product (no redo, no rebuild), as Sim Hours asked."""
     exp = (store.read_json(store.DATA / "products" / product_id / "run.json", {}) or {}).get("expires_at")
     if not exp:
-        return False
+        return True     # a run recorded without an expiry is an old run: never act on it
     try:
         from datetime import datetime, timezone
         t = datetime.fromisoformat(str(exp).replace("Z", "+00:00"))
@@ -493,7 +493,7 @@ def _ai_build(order, world, mold, version, previous):
                         "approval_limit": plan.get("approval_limit"),
                         "approval_limit_previous": plan.get("approval_limit_previous")}
     if learn:
-        policy["_learn"] = int(config.get("LEARN_FIRST", "5"))
+        policy["_learn"] = int(config.get("LEARN_FIRST", "0"))   # off by default: in Larkspur run 3 the learning rebuild failed its gate and every held ticket stayed held
     ledger(pid, order, "plan", t, "ok", harness="delivery-harness/ai_build.plan", model=tot["model"],
            tokens_in=tot["tokens_in"], tokens_out=tot["tokens_out"], cost_usd=tot["cost"],
            note=f"{len(plan.get('facts', {}))} facts, {len(plan.get('outcomes', []))} outcomes")
