@@ -69,9 +69,9 @@ python3 scripts/make_docs.py        # RELEASES.md and the tables of RESULTS.md
 
 Model routes, in order. The next model is used when one fails or is busy.
 
-| Role | Routes set in `.env` from Larkspur run `01a28e70` on | Default without `.env` routes |
+| Role | Routes set in `.env` (builder from Larkspur run `01a28f11-aeeb` on; others from `01a28e70` on) | Default without `.env` routes |
 |---|---|---|
-| builder | openrouter:anthropic/claude-haiku-5.5 → gemini:gemini-2.5-flash → groq:qwen/qwen3.8-27b → gemini:gemini-3.5-flash-lite | gemini:gemini-2.5-flash → groq:qwen/qwen3.8-27b → gemini:gemini-3.5-flash-lite → openrouter:nvidia/nemotron-3-ultra-550b-a55b:free |
+| builder | gemini:gemini-2.5-flash → openrouter:anthropic/claude-haiku-5.5 → groq:qwen/qwen3.8-27b → gemini:gemini-3.5-flash-lite | gemini:gemini-2.5-flash → groq:qwen/qwen3.8-27b → gemini:gemini-3.5-flash-lite → openrouter:nvidia/nemotron-3-ultra-550b-a55b:free |
 | examiner | openrouter:openai/gpt-5-mini → groq:openai/gpt-oss-120b → gemini:gemini-3.5-flash → gemini:gemini-3.1-flash-lite | groq:openai/gpt-oss-120b → gemini:gemini-3.5-flash → gemini:gemini-3.1-flash-lite → openrouter:google/gemma-4-31b-it:free |
 | discovery | openrouter:anthropic/claude-haiku-5.5 → gemini:gemini-2.5-flash → groq:openai/gpt-oss-20b | gemini:gemini-2.5-flash → groq:openai/gpt-oss-20b → gemini:gemini-3.5-flash-lite → openrouter:nvidia/nemotron-3-ultra-550b-a55b:free |
 

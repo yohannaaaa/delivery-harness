@@ -61,7 +61,8 @@ def routes(role: str) -> list[tuple[str, str]]:
         if not raw:
             raw = _sandbox_auto(role)
     else:
-        raw = config.get(f"ROUTE_{role.upper()}") or DEFAULT_ROUTES.get(role, DEFAULT_ROUTES["builder"])
+        raw = config.get(f"ROUTE_{role.upper()}") or DEFAULT_ROUTES.get(role) or \
+            ("" if role == "builder2" else DEFAULT_ROUTES["builder"])
     out = []
     for part in raw.split(","):
         part = part.strip()
@@ -202,7 +203,7 @@ def _chat_once(role: str, system: str, user: str, *, json_out: bool = False, max
                         # reasoning models spend hidden tokens first; in Larkspur run 01a28e70 Claude Haiku
                         # used its whole allowance thinking and returned empty code 8 times out of 8.
                         # Builder and discovery think briefly; the examiner keeps the default depth.
-                        eff = config.get(f"REASONING_{role.upper()}") or {"builder": "low", "discovery": "low"}.get(role)
+                        eff = config.get(f"REASONING_{role.upper()}") or {"builder": "low", "builder2": "low", "discovery": "low"}.get(role)
                         if eff:
                             body["reasoning"] = {"effort": eff}
                     res = _post(base + "/chat/completions", body, {"Authorization": f"Bearer {key}"}, timeout)

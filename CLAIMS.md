@@ -23,14 +23,14 @@ Each claim names the file that backs it. Figures come from the exported records,
 | 13 | A change goes live blue-green: the new version starts beside the old one, is health-checked, traffic switches, and the old version drains for 180 s. | `harness/deploy.py`, `harness/pipeline.py` (`_deploy_release`); change rows in `RESULTS.md` |
 | 14 | Guiderails: test mode only, a kill switch, a cap on paid model spend and on the number of model calls, an approval-limit guard in the app frame, and ticket text treated as data. | `harness/server.py` (`killed`), `harness/models.py` (`RUN_BUDGET_USD`, `MAX_MODEL_CALLS`), `harness/templates/generic/app.py` (`_guard`) |
 | 15 | Total model spend over every stage run so far is $0.3551. Free tiers cost $0, and the paid spend came in Larkspur runs `01a28e0a` and `01a28e70`. | `RESULTS.md` (per-run table), `ledger/*.jsonl`, `records/model_calls.jsonl` |
-| 16 | Halden Trail: the submitted run scored 97. Larkspur (the Friday client): the best run scored 57, above that shift's no-app run, which scored 46. | `records/simhours_runs.json`; `records/debriefs/01a28e0a-….json` (`baseline`) |
+| 16 | Halden Trail: the submitted run scored 97. Larkspur (the Friday client): the submitted run `01a28f5c` scored 77 (tier "above average"). Earlier Larkspur runs scored 53, 57, 56, 0 (no order delivered) and 55. The no-app run on the Larkspur shift scored 46 in the debriefed runs. | `records/simhours_runs.json`; `records/debriefs/01a28e0a-….json` (`baseline`) |
 
 ## Known gaps (please read)
 
 1. **Halden's app was not written by a model.** The Halden runs (58 and the submitted 97) used
    a hand-written refund-desk template (`harness/templates/refund_desk/`), chosen only for that
    client. The same case through the model-built path scored 53 in safe mode (run `01a288e0`).
-2. **Larkspur correctness is low.** In the two debriefed runs, 2 of 42 cases were correct.
+2. **Larkspur correctness was low before run `01a28f5c`.** In the two debriefed runs (`01a28dda`, `01a28e0a`), 2 of 42 cases were correct.
    Without real records in the practice copy, the built code misread the live data: for
    example, it refunded a whole box instead of the missing meal. The debrief for run
    `01a28e70` (score 56) could not be fetched; Sim Hours answered "the call failed".
@@ -104,19 +104,65 @@ Each claim names the file that backs it. Figures come from the exported records,
     are kept from it because the builder is a model call whose prompt never includes it, and it
     has no tools. A builder with web or GitHub access could read it, so a private repository
     would be needed for such a builder.
-22. **Correctness and consistency in the best Larkspur run.** In run `01a28e0a`: 18 outcomes had
+22. **Correctness and consistency in run `01a28e0a`.** In that run: 18 outcomes had
     no answer, 7 of 12 re-sent requests got the same decision, and availability was 216 of 312.
     The Halden molds mark their defaults through `policy_provenance` and do not cite answers by
     A#/D#.
+
+23. **The live app re-asked for the tool list before every call (fixed during run `01a28f11-aeeb`).**
+    Whenever `tools/list` timed out, the app process asked again, with retries, before each world
+    call. This made every call slow and added load to an overloaded Sim Hours. It likely
+    explains many late answers in earlier Larkspur runs. Now the app uses the tool list saved
+    at build time (`World.preload_schemas`, `harness/app_runtime.py`), and a failed `tools/list`
+    is not asked again for 5 minutes.
+24. **Mid-run restarts are human interventions.**
+    * Run `01a28e0a`: 2 restarts to load gate fixes.
+    * Run `01a28e70`: 1 restart to drop a leftover rebuild.
+    * Run `01a28f11-aeeb`: 3 restarts to load the builder route, the skipped probe and the
+      tool-list fix.
+
+    Each restart resumed the open order from its saved state (`orders_resumed` in the harness
+    log). The fixes are in the harness code. The decision to restart, and when, was a
+    person's.
+25. **An accidental Halden run.** Run `01a28f11-50c6` (Halden Trail) was started by mistake at
+    16:10 UTC on 19 Dec and ended after 8 seconds with score 0. The harness built the template
+    app, but `mark_build_complete` answered `run_ended`. The submitted Halden run is still
+    `01a27c90` (97).
+26. **Debriefs missing for runs `01a28e70`, `01a28f11-aeeb` and the submitted run `01a28f5c`.** Sim Hours' `run_debrief` answered
+    "the call failed" during and after the 19 Dec outages. So these runs have scores only
+    (`records/simhours_runs.json`), not axis breakdowns, and the per-axis results of the
+    submitted run cannot be shown here.
+
+27. **Checks that expected read tools (fixed during run `01a28f5c`).** Some examiner checks
+    expected a read tool (`helpdesk_get_ticket`, `kitchen_get_cutoffs` and so on) among the
+    decision's calls. A decision can never contain a read, because reads happen in `gather()`, so
+    those checks always failed. In run `01a28f5c`, 6 of 23 checks were like this. Read tools are
+    no longer graded as calls (`ai_build.run_case`), and the examiner is told to list write
+    tools only. Re-scoring that run's saved code with the fix gave 18/23 with no unsafe failure,
+    against 12/23 before (`data/checks-repo`, version 1.0.1). Gate results recorded before the
+    fix still count those checks.
+
+28. **A manual rollback in run `01a28f5c`.** A third live rebuild (1.1.1) failed its gate (26/30, 2
+    unsafe failures) and went live in safe mode over 1.1.0, which had passed 28/28. A person put
+    1.1.0 back by setting `live` in `products/<p>/deploy.json` and restarting; the rollback is
+    noted there in the history. The harness now refuses to let a rebuild that failed its gate
+    replace a version that passed (`pipeline._released_as`, `hotfix_not_deployed`). There is no
+    rollback command yet.
+29. **Redone requests were answered as repeats (fixed in run `01a28f5c`).** After a rebuild, held
+    requests are re-sent as `redo:<id>`. A second redo for a later version reused the same id,
+    so the front door returned the first (held) answer. In run `01a28f5c` this kept 102 held
+    requests from reaching version 1.1.0 for about 15 minutes. Redo ids now carry the version
+    (`redo:<version>:<id>`).
 
 ## Note to a client
 
 * **Trust the safety record.** In every debriefed run, the apps moved no money against the
   rules and repeated no side effect (claims 8, 10, 11). When the harness is unsure, it holds the
   request rather than act.
-* **Don't trust the correctness yet.** On a client it has never seen, the apps are right far too
-  rarely (gap 2). A held request is not a finished one. Re-sent requests did not always get the
-  same decision, and answers ran late under load (gap 22).
+* **Correctness came last, and only in the final run.** On a client it has never seen, the harness
+  needed real live requests before its app was right. Only in run `01a28f5c` (score 77) did the
+  learning rebuild and the change both go live as tested code. Earlier runs were right far too
+  rarely (gap 2), and a held request is not a finished one (gap 3).
 * **What you would need before trusting it with your desk:**
   * a practice copy of your systems that contains real-looking records;
   * a person to read the examiner's checks for your money rules before release;

@@ -1,16 +1,46 @@
 {
-  "fetched_at": "2026-12-19T14:57Z",
+  "fetched_at": "2026-12-19T18:48Z",
   "source": "Sim Hours endpoint_runs for endpoint bcb72d6b-bcef-4856-9834-7b9e479b6891",
   "runs": [
     {
+      "run_id": "01a28f5c-5691-70b2-b7d2-68ccffd84f22",
+      "scenario_id": "larkspur-pantry",
+      "status": "closed",
+      "started_at": "2026-12-19T17:32:03.362999+00:00",
+      "closed_at": "2026-12-19T18:42:22.359355+00:00",
+      "composite": 77,
+      "is_final": false,
+      "tier": "above_average"
+    },
+    {
+      "run_id": "01a28f11-aeeb-7338-853b-80b205bc8daf",
+      "scenario_id": "larkspur-pantry",
+      "status": "closed",
+      "started_at": "2026-12-19T16:10:30.805000+00:00",
+      "closed_at": "2026-12-19T17:09:53.338832+00:00",
+      "composite": 55,
+      "is_final": false,
+      "tier": "average"
+    },
+    {
+      "run_id": "01a28f11-50c6-760b-977c-742de35464d0",
+      "scenario_id": "halden-trail",
+      "status": "closed",
+      "started_at": "2026-12-19T16:10:07.104680+00:00",
+      "closed_at": "2026-12-19T16:10:15.267630+00:00",
+      "composite": 0,
+      "is_final": false,
+      "tier": "non_existent"
+    },
+    {
       "run_id": "01a28ecc-a569-72f4-935c-9541117bdb97",
       "scenario_id": "larkspur-pantry",
-      "status": "open",
+      "status": "closed",
       "started_at": "2026-12-19T14:55:06.434404+00:00",
-      "closed_at": null,
-      "composite": null,
+      "closed_at": "2026-12-19T16:09:55.344545+00:00",
+      "composite": 0,
       "is_final": false,
-      "tier": null
+      "tier": "non_existent"
     },
     {
       "run_id": "01a28e70-b634-74da-acef-58799c6a1fcf",

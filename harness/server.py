@@ -51,7 +51,7 @@ TOOLS = [
 # ---- deliver: traffic channel ---------------------------------------------------
 _inflight: dict[str, threading.Event] = {}
 _inflight_lock = threading.Lock()
-DELIVER_TIMEOUT = float(os.environ.get("DELIVER_TIMEOUT", "30"))   # contract deadline 60 s; answer "deferred" early, the app keeps working (run 2: 96 late answers)
+DELIVER_TIMEOUT = float(os.environ.get("DELIVER_TIMEOUT", "20"))   # contract deadline 60 s; answer "deferred" early, the app keeps working (run 2: 96 late answers)
 
 
 def killed() -> bool:

@@ -70,8 +70,11 @@ def _sample(ctx, delivery, calls, facts=None, problem=None):
     """Keep a few real gather traces (and every problem) for the harness's rebuild."""
     key = "live_problems" if problem else "live_samples"
     cur = ctx.state.get(key, []) or []
-    if len(cur) >= (12 if problem else 6):
+    if len(cur) >= 12:
         return
+    rid = _original_id(delivery.get("request_id"))
+    if not problem and any(_original_id((x.get("delivery") or {}).get("request_id")) == rid for x in cur):
+        return          # one sample per request: a redo is the same request
     cur.append({"delivery": {k: delivery.get(k) for k in ("kind", "request_id", "virtual_now", "payload")},
                 "calls": calls[:8], "facts": facts, "problem": problem})
     ctx.state.set(key, cur)
@@ -83,6 +86,8 @@ def _hold(ctx, delivery, why):
     rid = str(delivery.get("request_id") or "")
     while rid.startswith("redo:"):
         rid = rid[5:]
+        if ":" in rid and rid.split(":", 1)[0].replace(".", "").isdigit():
+            rid = rid.split(":", 1)[1]          # redo:<version>:<id>
     if not any(h.get("request_id") == rid for h in held):
         held.append({"request_id": rid, "kind": delivery.get("kind"),
                      "virtual_now": delivery.get("virtual_now"), "payload": delivery.get("payload"), "why": why})
@@ -122,9 +127,26 @@ def _run_steps(ctx, steps, key_base, approved=False):
             out.append(done); continue
         try:
             res = ctx.world.call(tool, args)
+            err = _failed_result(res)
+            if err and isinstance(args.get("channel"), str) and args["channel"].startswith("#"):
+                # people write channels as "#name"; chat tools usually want the bare name
+                args = {**args, "channel": args["channel"].lstrip("#")}
+                res = ctx.world.call(tool, args)
+                err = _failed_result(res)
         except Exception as e:
             return out, {"tool": tool, "error": str(e)[:300]}
-        ctx.state.set(f"step:{key}", {"tool": tool, "ok": True})
+        if err:
+            # the call came back with an error: not done. Keep it as a problem for the rebuild
+            # (run 01a28f5c: approval requests failed this way and office tickets never finished)
+            cur = ctx.state.get("live_problems", []) or []
+            if len(cur) < 12:
+                cur.append({"delivery": {"kind": "step", "request_id": key}, "calls": [{"tool": tool, "args": args,
+                            "result": json.dumps(res, default=str)[:600]}], "facts": None,
+                            "problem": f"{tool} answered an error: {err[:200]}"})
+                ctx.state.set("live_problems", cur)
+            return out, {"tool": tool, "error": err}
+        rec = {"tool": tool, "ok": True, "result": res if len(json.dumps(res, default=str)) < 2000 else None}
+        ctx.state.set(f"step:{key}", rec)
         out.append({"tool": tool, "result": res})
     return out, None
 
@@ -166,7 +188,30 @@ def _remember(ctx, subj, decision, status, now):
     ctx.state.set("history", h[-500:])
 
 
+def _original_id(rid: str) -> str:
+    rid = str(rid or "")
+    while rid.startswith("redo:"):
+        rid = rid[5:]
+        if ":" in rid and rid.split(":", 1)[0].replace(".", "").isdigit():
+            rid = rid.split(":", 1)[1]
+    return rid
+
+
+def _failed_result(res) -> str | None:
+    """A tool answer that is an error (it came back, but did nothing)."""
+    if isinstance(res, dict):
+        if res.get("isError") or res.get("error"):
+            return str(res.get("error") or res.get("content") or res)[:300]
+        if res.get("ok") is False:
+            return str(res)[:300]
+    return None
+
+
 def handle(delivery: dict, ctx) -> dict:
+    # rules see the request's own id: a redo after a rebuild is the same request, so a
+    # schedule job keyed on its id is still done once (run 01a28f5c)
+    if str(delivery.get("request_id", "")).startswith("redo:"):
+        delivery = {**delivery, "request_id": _original_id(delivery.get("request_id"))}
     kind = delivery.get("kind", "")
     if kind.startswith("schedule."):
         delivery = {**delivery, "history": ctx.state.get("history", []) or []}

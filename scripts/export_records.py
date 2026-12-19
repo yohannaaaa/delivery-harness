@@ -76,7 +76,7 @@ def write_jsonl(p, rows):
 
 def main():
     runs = runs_by_time()
-    for d in ("ledger", "conversations", "deliveries", "gate"):
+    for d in ("ledger", "conversations", "deliveries", "gate", "records/planted_bugs"):
         shutil.rmtree(ROOT / d, ignore_errors=True)
     merged = {"ledger": {}, "deliveries": {}, "gate": {}}
     releases = []

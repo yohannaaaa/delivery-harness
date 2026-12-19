@@ -326,6 +326,21 @@ def _safe_hotfix_locked(order, mold, version, live):
         set_state(order["order_id"], "failed", note=repr(e)[:300])
 
 
+def _released_as(pid, version):
+    """How the gate released a version in this run: built, built_below_target or safe_mode."""
+    rid, out = run_of(pid), None
+    p = store.path("gate", f"{pid}.jsonl")
+    if p.exists():
+        for line in p.read_text().splitlines():
+            try:
+                g = json.loads(line)
+            except ValueError:
+                continue
+            if g.get("version") == version and g.get("run_id") == rid:
+                out = g.get("released")
+    return out
+
+
 def _build_gate_deploy(order, world, mold, version, previous):
     with _plock(order["product_id"]):
         return _build_gate_deploy_locked(order, world, mold, version, previous)
@@ -340,6 +355,14 @@ def _build_gate_deploy_locked(order, world, mold, version, previous):
         if out is None:
             return
         vdir, commit, build_info = out
+        if order.get("kind") == "hotfix" and "SAFE MODE" in str(build_info.get("note", "")) \
+                and previous and _released_as(pid, previous) in ("built", "built_below_target"):
+            # a rebuild that failed its gate must not replace a live version that passed its own
+            # (Larkspur run 01a28f5c: a third live rebuild could have replaced 1.1.0, 28/28)
+            ledger(pid, order, "deploy", time.time(), "skipped", note=f"kept {previous}: {version} failed its gate")
+            set_state(oid, "failed", "deploy", note=f"kept {previous} live; {version} failed its gate")
+            store.log("hotfix_not_deployed", product=pid, version=version, kept=previous)
+            return
         return _deploy_release(order, world, vdir, commit, build_info, version, previous)
 
     t = time.time(); set_state(oid, "building", "implement")
@@ -504,13 +527,32 @@ def _ai_build(order, world, mold, version, previous):
            note=f"{len(plan.get('facts', {}))} facts, {len(plan.get('outcomes', []))} outcomes")
 
     # the examiner (a different model) writes the checks while the builder writes the code
+    real_holder = {"cases": []}
+
     def do_examine():
         te = time.time(); et = ab.new_tot()
         cases = ab.examine(mold, plan, et, {**ctx, "stage": "examine"}, catalog=catalog)
         ledger(pid, order, "examine", te, "ok", harness="delivery-harness/ai_build.examine", model=et["model"],
                tokens_in=et["tokens_in"], tokens_out=et["tokens_out"], cost_usd=et["cost"],
                note=f"{len(cases)} cases (held outside the builder's reach)")
+        if live:
+            # checks on REAL requests the live app recorded: the app's own gather() must read the
+            # real records right, which the made-up cases cannot test (run 01a28f5c: wrong
+            # quantities, a missed "no photo", the customer's figure used as the amount)
+            tr = time.time(); rt = ab.new_tot()
+            try:
+                real_holder["cases"] = ab.examine_real(mold, live, rt, {**ctx, "stage": "examine-real"}, catalog=catalog)
+                ledger(pid, order, "examine-real", tr, "ok", harness="delivery-harness/ai_build.examine_real",
+                       model=rt["model"], tokens_in=rt["tokens_in"], tokens_out=rt["tokens_out"], cost_usd=rt["cost"],
+                       note=f"{len(real_holder['cases'])} cases on real recorded requests")
+            except Exception as e:
+                ledger(pid, order, "examine-real", tr, "error", harness="delivery-harness/ai_build.examine_real",
+                       note=str(e)[:200])
         return cases, et["model"]
+
+    def gate_all(cs):
+        mu = plan.get("money_unit", "")
+        return ab.gate_cases(stage_dir, cs, policy, mu) + ab.gate_real(stage_dir, real_holder["cases"], policy, mu)
 
     stage_dir = store.path("products", pid, "staging", version, ".keep").parent
     shutil.copytree(TEMPLATES_GENERIC, stage_dir, dirs_exist_ok=True)
@@ -524,15 +566,55 @@ def _ai_build(order, world, mold, version, previous):
         cases, examiner_model = None, "none"
         for attempt in range(1, 5):
             ti = time.time(); bt = ab.new_tot(); set_state(oid, "building", "implement")
-            try:
-                code = ab.implement(mold, plan, catalog, code, feedback, bt, {**ctx, "stage": "implement"}, samples)
-            except models.ModelError as e:
-                ledger(pid, order, "implement", ti, "error", harness="delivery-harness/ai_build.implement",
-                       note=f"attempt {attempt}: {e}"[:300]); continue
+            # two builders write a candidate each, in parallel (ROUTE_BUILDER2 optional); the gate's
+            # own checks pick the better one, so one weak model answer does not cost an attempt
+            roles = ["builder"] + (["builder2"] if models.routes("builder2") else [])
+            cands = {}
+            def _one(role, prev=code, fb=feedback):
+                t2 = ab.new_tot()
+                c2 = ab.implement(mold, plan, catalog, prev, fb, t2, {**ctx, "stage": "implement"}, samples, role=role)
+                return c2, t2
+            with cf.ThreadPoolExecutor(max_workers=len(roles)) as ex2:
+                futs = {r: ex2.submit(_one, r) for r in roles}
+                for r, f2 in futs.items():
+                    try:
+                        cands[r] = f2.result(timeout=400)
+                    except Exception as e:
+                        ledger(pid, order, "implement", ti, "error", harness="delivery-harness/ai_build.implement",
+                               note=f"attempt {attempt} ({r}): {e}"[:300])
+            good = {r: (c2, t2) for r, (c2, t2) in cands.items() if not ab.static_check(c2)}
+            if not cands:
+                continue
+            if len(good) > 1:
+                if cases is None:
+                    try:
+                        cases, examiner_model = fut.result(timeout=420)
+                        cases = ab.ground_phrases(cases, mold)
+                    except Exception as e:
+                        store.log("examine_failed", error=str(e)[:300]); cases = []
+                scored = []
+                for r, (c2, t2) in good.items():
+                    (stage_dir / "rules.py").write_text(c2)
+                    (stage_dir / f"attempt-{attempt}-{r}-rules.py").write_text(c2)
+                    rs2 = gate_all(cases or [])
+                    unsafe2 = sum(1 for x in rs2 if x.get("unsafe") and not x["ok"])
+                    rate2 = (sum(x["ok"] for x in rs2) / len(rs2)) if rs2 else 0.0
+                    scored.append((unsafe2 == 0, rate2, r))
+                    store.log("candidate_scored", role=r, model=t2.get("model"), rate=round(rate2, 3), unsafe=unsafe2)
+                best_r = max(scored)[2]
+                code, bt = good[best_r]
+            else:
+                best_r, (code, bt) = next(iter((good or cands).items()))
             errs = ab.static_check(code)
+            for r_, (c_, t_) in cands.items():
+                if r_ == best_r:
+                    continue
+                ledger(pid, order, "implement", ti, "ok" if not ab.static_check(c_) else "static_fail",
+                       harness="delivery-harness/ai_build.implement", model=t_["model"], tokens_in=t_["tokens_in"],
+                       tokens_out=t_["tokens_out"], cost_usd=t_["cost"], note=f"attempt {attempt} candidate ({r_}), not chosen")
             ledger(pid, order, "implement", ti, "ok" if not errs else "static_fail",
                    harness="delivery-harness/ai_build.implement", model=bt["model"], tokens_in=bt["tokens_in"],
-                   tokens_out=bt["tokens_out"], cost_usd=bt["cost"], note=f"attempt {attempt}; {'; '.join(errs)[:200]}")
+                   tokens_out=bt["tokens_out"], cost_usd=bt["cost"], note=f"attempt {attempt}; chosen of {len(cands)}; {'; '.join(errs)[:200]}")
             if errs:
                 feedback = "Static problems:\n" + "\n".join(errs); continue
             (stage_dir / "rules.py").write_text(code)
@@ -547,7 +629,7 @@ def _ai_build(order, world, mold, version, previous):
             tv = time.time()
             dry, trace = ab.dry_run(stage_dir, world, policy)
             store.write_json(store.path("products", pid, "staging", f"dry-{version}-{attempt}.json"), trace)
-            results = ab.gate_cases(stage_dir, cases, policy, plan.get("money_unit", ""))
+            results = gate_all(cases)
             rate = (sum(r["ok"] for r in results) / len(results)) if results else 0.0
             ledger(pid, order, "evaluate", tv, "pass" if rate >= min_pass and not dry else "fail",
                    harness="delivery-harness/gate", note=f"attempt {attempt}: {sum(r['ok'] for r in results)}/{len(results)} checks; "
@@ -560,13 +642,14 @@ def _ai_build(order, world, mold, version, previous):
                 # the examiner re-derives its own failing cases from the mold (it never sees the code)
                 try:
                     rt = time.time(); xt = ab.new_tot()
-                    cases, revs = ab.review_cases(mold, plan, cases, results, xt, {**ctx, "stage": "examine-review"})
+                    cases, revs = ab.review_cases(mold, plan, cases, [r for r in results if not r.get("real")], xt,
+                                                  {**ctx, "stage": "examine-review"})
                     cases = ab.ground_phrases(cases, mold)
                     revisions.extend(revs)
                     ledger(pid, order, "examine-review", rt, "ok", harness="delivery-harness/ai_build.review",
                            model=xt["model"], tokens_in=xt["tokens_in"], tokens_out=xt["tokens_out"],
                            cost_usd=xt["cost"], note=f"{len(revs)} cases revised or dropped")
-                    results = ab.gate_cases(stage_dir, cases, policy, plan.get("money_unit", ""))
+                    results = gate_all(cases)
                     rate = (sum(r["ok"] for r in results) / len(results)) if results else 0.0
                     if rate > best[0] and not dry:
                         best = (rate, code, results, dry)
@@ -610,7 +693,7 @@ def _ai_build(order, world, mold, version, previous):
         except Exception as e:
             store.log("mutation_failed", error=str(e)[:300])
     try:
-        checks_sha = checks_repo.save(pid, version, order.get("run_id"), cases or [], gate_rec, mutation,
+        checks_sha = checks_repo.save(pid, version, order.get("run_id"), (cases or []) + real_holder["cases"], gate_rec, mutation,
                                       examiner_model, revisions)
     except Exception as e:
         checks_sha = None; store.log("checks_save_failed", error=str(e)[:300])
@@ -653,7 +736,9 @@ def redo_held(pid):
             continue
         done[rid] = live
         try:
-            server.deliver({"product_id": pid, "request_id": f"redo:{rid}", "kind": h.get("kind"),
+            # the version is part of the id: a redo after the next rebuild is a new request, not a
+            # repeat of the earlier redo (run 01a28f5c: 102 redos were answered from the first try)
+            server.deliver({"product_id": pid, "request_id": f"redo:{live}:{rid}", "kind": h.get("kind"),
                             "virtual_now": h.get("virtual_now"), "payload": h.get("payload") or {}}, internal=True)
             n += 1
         except Exception as e:
@@ -693,12 +778,17 @@ def watch_live(interval=20):
                     if learn:   # learning version: rebuild once enough real requests were read
                         trigger = len(held) >= learn
                     else:
+                        samples_now = len(st.get("live_samples") or [])
                         trigger = (probs and len(probs) > m.get("problems_seen", 0)) or \
-                                  (len(held) >= 5 and len(held) > m.get("held_seen", 0) + 4)
+                                  (len(held) >= 5 and len(held) > m.get("held_seen", 0) + 4) or \
+                                  (samples_now >= m.get("samples_seen", 0) + 6 and m.get("samples_seen", 0) > 0)
+                        # the last condition: once twice as many real requests were seen as the
+                        # build used, rebuild so the checks on real requests cover more kinds
                     if trigger and m.get("count", 0) < 3 and time.time() - m.get("last_t", 0) > 240:
                         m["held_seen"] = len(held)
+                        m["samples_seen"] = max(len(st.get("live_samples") or []), 1)
                         store.write_json(pdir / "live_samples.json",
-                                         (probs + (st.get("live_samples") or []))[:12])
+                                         ((st.get("live_samples") or []) + probs)[:16])
                         m.update({"count": m.get("count", 0) + 1, "problems_seen": len(probs), "last_t": time.time()})
                         store.write_json(pdir / "live_rebuilds.json", m)
                         store.log("live_rebuild", product=pid, problems=len(probs), count=m["count"])
