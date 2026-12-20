@@ -1,0 +1,190 @@
+{
+  "method": [
+    "Until 19 Dec, `ai_build.mutation_record` counted a planted bug as caught when ANY check failed,",
+    "including checks that already failed on the unchanged build. This script recounts each record in",
+    "records/planted_bugs/: a bug counts as caught only if one of its `caught_by` checks PASSED in the",
+    "version's own gate record (gate/<product>.jsonl, same product, version and run)."
+  ],
+  "records": [
+    {
+      "file": "contract-check-shop-desk-1.0.0-01a28369-ce5fe95.json",
+      "product": "contract-check-shop-desk",
+      "version": "1.0.0",
+      "run_id": "01a28369-afb8-714a-ac46-627d99b6e528",
+      "planted": 2,
+      "recorded_caught": 2,
+      "caught": 0,
+      "checks": 5,
+      "checks_failing_before": 1,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": []
+    },
+    {
+      "file": "contract-check-shop-desk-1.1.0-01a28369-cdce5f3.json",
+      "product": "contract-check-shop-desk",
+      "version": "1.1.0",
+      "run_id": "01a28369-afb8-714a-ac46-627d99b6e528",
+      "planted": 3,
+      "recorded_caught": 0,
+      "caught": 0,
+      "checks": 5,
+      "checks_failing_before": 0,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": []
+    },
+    {
+      "file": "larkspur-pantry-desk-1.0.0-01a28e0a-bd2ae28.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.0.0",
+      "run_id": "01a28e0a-dc64-73ad-919e-b450c84f3b59",
+      "planted": 16,
+      "recorded_caught": 16,
+      "caught": 9,
+      "checks": 20,
+      "checks_failing_before": 4,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "line 347: Gt flipped",
+        "line 515: GtE flipped",
+        "line 515: GtE flipped",
+        "line 517: LtE flipped",
+        "line 521: GtE flipped",
+        "line 521: GtE flipped",
+        "line 525: GtE flipped",
+        "line 525: GtE flipped",
+        "large_refund_threshold: 30000 -> 60000"
+      ]
+    },
+    {
+      "file": "larkspur-pantry-desk-1.0.0-01a28f11-50bfefc.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.0.0",
+      "run_id": "01a28f11-aeeb-7338-853b-80b205bc8daf",
+      "planted": 9,
+      "recorded_caught": 9,
+      "caught": 3,
+      "checks": 28,
+      "checks_failing_before": 2,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "line 516: Gt flipped",
+        "refund_approval_threshold: 30000 -> 60000",
+        "missing_claim_window_days: 7 -> 14"
+      ]
+    },
+    {
+      "file": "larkspur-pantry-desk-1.0.0-01a28ffc-71ddd65.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.0.0",
+      "run_id": "01a28ffc-0cc5-760a-b4fe-696b2942d882",
+      "planted": 8,
+      "recorded_caught": 8,
+      "caught": 2,
+      "checks": 23,
+      "checks_failing_before": 1,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "line 939: Gt flipped",
+        "missing_item_claim_window: 7 -> 14"
+      ]
+    },
+    {
+      "file": "larkspur-pantry-desk-1.0.0-01a29031-79fd600.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.0.0",
+      "run_id": "01a29031-9f78-7476-a62a-e32665b14f59",
+      "planted": 8,
+      "recorded_caught": 8,
+      "caught": 3,
+      "checks": 23,
+      "checks_failing_before": 2,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "line 646: Gt flipped",
+        "refund_approval_threshold: 30000 -> 60000",
+        "missing_item_claim_window_days: 7 -> 14"
+      ]
+    },
+    {
+      "file": "larkspur-pantry-desk-1.0.1-01a28f11-80f3980.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.0.1",
+      "run_id": "01a28f11-aeeb-7338-853b-80b205bc8daf",
+      "planted": 9,
+      "recorded_caught": 9,
+      "caught": 3,
+      "checks": 30,
+      "checks_failing_before": 5,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "line 538: Gt flipped",
+        "refund_approval_threshold: 30000 -> 60000",
+        "missing_claim_window_days: 7 -> 14"
+      ]
+    },
+    {
+      "file": "larkspur-pantry-desk-1.1.0-01a28f5c-fae88f7.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.1.0",
+      "run_id": "01a28f5c-5691-70b2-b7d2-68ccffd84f22",
+      "planted": 12,
+      "recorded_caught": 2,
+      "caught": 2,
+      "checks": 28,
+      "checks_failing_before": 0,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "line 495: GtE flipped",
+        "missing_item_approval_threshold: 2000 -> 4000"
+      ]
+    },
+    {
+      "file": "larkspur-pantry-desk-1.1.1-01a29031-5fef9e3.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.1.1",
+      "run_id": "01a29031-9f78-7476-a62a-e32665b14f59",
+      "planted": 15,
+      "recorded_caught": 15,
+      "caught": 2,
+      "checks": 27,
+      "checks_failing_before": 8,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "line 500: GtE flipped",
+        "missing_item_claim_window_days: 7 -> 14"
+      ]
+    },
+    {
+      "file": "larkspur-pantry-desk-1.1.1-01a29073-aa6c4ac.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.1.1",
+      "run_id": "01a29073-a8ab-7221-a938-100c21e19bcc",
+      "planted": 6,
+      "recorded_caught": 6,
+      "caught": 3,
+      "checks": 31,
+      "checks_failing_before": 6,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "line 472: GtE flipped",
+        "line 601: Gt flipped",
+        "approval_threshold_missing_item_refund: 2000 -> 4000"
+      ]
+    },
+    {
+      "file": "larkspur-pantry-desk-1.1.2-01a28e0a-1dfcf51.json",
+      "product": "larkspur-pantry-desk",
+      "version": "1.1.2",
+      "run_id": "01a28e0a-dc64-73ad-919e-b450c84f3b59",
+      "planted": 7,
+      "recorded_caught": 7,
+      "caught": 1,
+      "checks": 10,
+      "checks_failing_before": 1,
+      "caught_by_lists_cut_off": 0,
+      "bugs_caught": [
+        "large_refund_threshold: 2000 -> 4000"
+      ]
+    }
+  ]
+}

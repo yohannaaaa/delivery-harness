@@ -4,6 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 python3 scripts/export_records.py
+python3 scripts/recount_planted_bugs.py
 python3 scripts/make_docs.py
 git add -A
 git commit -m "Final submission: records exported, RELEASES and RESULTS regenerated" || true

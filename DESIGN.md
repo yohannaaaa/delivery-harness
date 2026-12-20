@@ -83,8 +83,9 @@ The route history, with reasons and measured effects, is in RESULTS.md.
     holds `cases.json`, `gate.json` and `mutation.json`. It is public: builders are kept out
     because the builder is a model call with no tools whose prompt never includes it.
   * The builder has no access to that repository. Its prompt contains only the mold, the plan,
-    the tool list and, after a failed attempt, the failing check's rule, name, failed aspect
-    and input facts. It never receives expected values (`ai_build.builder_feedback`).
+    the tool list and, after a failed attempt, the failing check's id, rule, failed aspect and
+    input facts. It never receives expected values or the check's name, which can state the
+    expected result (`ai_build.builder_feedback`; names were sent until 19 Dec, CLAIMS gap 7).
 * **Halden template.** The checks are in `holdout/refund_desk/check_policy.py`. The template
   code never reads that folder; only `harness/checks.py` loads it.
 
@@ -99,7 +100,9 @@ The route history, with reasons and measured effects, is in RESULTS.md.
   cases against the mold (stage `examine-review`, still without seeing the code) and may
   correct or drop a case it got wrong. Revisions are saved in the checks repository.
 * For a released version, planted bugs (flipped comparisons, changed policy numbers) are run
-  against the cases and recorded in `mutation.json`.
+  against the cases and recorded in `mutation.json`. A bug counts as caught only by a check that
+  passed on the unchanged build (fixed 19 Dec; earlier records are recounted in
+  `records/planted_bugs_recount.json`, CLAIMS gap 8).
 * **Checks on real requests.** Once the live app has recorded real requests, the examiner also
   writes checks on them (`ai_build.examine_real`). It sees each request's raw records (ticket,
   order, payments) and states the correct effects. The gate replays those records through the

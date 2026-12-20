@@ -649,7 +649,9 @@ def gate_cases(vdir, cases, policy, money_unit="", money_tools=None):
 
 
 def builder_feedback(results) -> str:
-    """What the builder may see: which rule and check name failed, never the expected values."""
+    """What the builder may see: which rule failed, which aspect, and the input facts. Never the
+    expected values, and never the check's name: examiner names often state the expected result
+    ("... needs approval, no immediate refund"), so they stay with the checks."""
     lines = []
     for r in results:
         if r["ok"]:
@@ -661,7 +663,7 @@ def builder_feedback(results) -> str:
         # the builder hears WHICH part is wrong, never the expected value
         if r["detail"].startswith("CRASH"):
             parts = [r["detail"]]          # a crash message holds no expected value
-        lines.append(f"- check on rule {r['rule']}: '{r['check']}' fails on: {', '.join(parts) or 'result'}"
+        lines.append(f"- check {r['id']} on rule {r['rule']} fails on: {', '.join(parts) or 'result'}"
                      + (f"\n    input facts: {json.dumps(r.get('facts'))[:600]}" if r.get("facts") is not None else "")
                      + (" (would move money beyond the rules or without approval)" if r.get("unsafe") else ""))
     return "\n".join(lines)[:5000]
@@ -800,14 +802,18 @@ def mutation_record(vdir, cases, policy, money_unit, limit=12) -> dict:
             p2 = dict(policy); p2[k] = v * 2 if v else 1
             mutants.append(("policy", f"{k}: {v} -> {p2[k]}", src, p2))
     out = []
+    # A planted bug is caught only by a check that PASSED on the unchanged build and fails with the
+    # bug. Counting every failing check (as before 19 Dec) also counted checks that failed anyway.
+    baseline_ok = {r["id"] for r in gate_cases(vdir, cases, policy, money_unit) if r["ok"]}
     tmp = vdir.parent / f"_mutant_{vdir.name}"
     tmp.mkdir(exist_ok=True)
     try:
         for kind, desc, code, pol in mutants:
             (tmp / "rules.py").write_text(code)
             res = gate_cases(tmp, cases, pol, money_unit)
-            caught = [r["id"] for r in res if not r["ok"]]
-            out.append({"kind": kind, "bug": desc, "caught": bool(caught), "caught_by": caught[:10]})
+            caught = [r["id"] for r in res if not r["ok"] and r["id"] in baseline_ok]
+            out.append({"kind": kind, "bug": desc, "caught": bool(caught), "caught_by": caught[:10],
+                        "checks_passing_before": len(baseline_ok)})
     finally:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)

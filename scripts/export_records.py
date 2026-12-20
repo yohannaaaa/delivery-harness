@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # data folders with real Sim Hours runs (data-trial holds offline rehearsals and is skipped)
 SOURCES = ["data-run1", "data", "data-test"]
 # product folders written before run.json existed: which Sim Hours run they belong to
+NO_CONVERSATION = {"check-client-name-desk"}    # see CLAIMS gap 10
 FOLDER_RUN = {("data-run1", "halden-trail-desk"): "01a27c21-2720-774a-8596-6b99d0b3dd07",
               ("data", "halden-trail-desk"): "01a27c90-aa71-722d-86d0-e07474eb50ed",
               ("data-run1", "check-client-name-desk"): "check-run_id"}
@@ -76,7 +77,7 @@ def write_jsonl(p, rows):
 
 def main():
     runs = runs_by_time()
-    for d in ("ledger", "conversations", "deliveries", "gate", "records/planted_bugs"):
+    for d in ("ledger", "conversations", "deliveries", "gate", "records/planted_bugs", "records/test_products"):
         shutil.rmtree(ROOT / d, ignore_errors=True)
     merged = {"ledger": {}, "deliveries": {}, "gate": {}}
     releases = []
@@ -128,6 +129,9 @@ def main():
                 if hist:
                     rid = label_run({"t": hist[0].get("t", "")}, prod, runs).get("run_id") or "unknown"
             dest = ROOT / "conversations" / prod / "molds" / str(rid)
+            if prod in NO_CONVERSATION:
+                # a registration check's product: its molds came from the order text, nobody was asked
+                dest = ROOT / "records" / "test_products" / prod / "molds" / str(rid)
             dest.mkdir(parents=True, exist_ok=True)
             for m in mdir.glob("*.json"):
                 shutil.copy(m, dest / m.name)
